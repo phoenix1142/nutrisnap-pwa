@@ -8,6 +8,8 @@ import {
   Smartphone,
   ExternalLink,
   ShieldCheck,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import {
   ACTIVITY_LEVELS,
@@ -19,6 +21,8 @@ import {
 export default function ProfileView({
   profile,
   onSaveProfile,
+  theme,
+  onChangeTheme,
   geminiApiKey,
   serverGeminiConfigured,
   onSaveApiKey,
@@ -385,6 +389,40 @@ export default function ProfileView({
             </div>
           </section>
 
+          {/* Theme Appearance */}
+          <section className="card stack" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {theme === 'dark' ? (
+                <Moon size={19} color="var(--brand)" />
+              ) : (
+                <Sun size={19} color="var(--brand)" />
+              )}
+              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.02rem', fontWeight: 800 }}>
+                Оформлення інтерфейсу
+              </h3>
+            </div>
+            <div className="segment-group">
+              <button
+                id="profile-theme-dark"
+                type="button"
+                className={`segment-btn ${theme === 'dark' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={() => onChangeTheme('dark')}
+              >
+                <Moon size={16} /> Темна тема
+              </button>
+              <button
+                id="profile-theme-light"
+                type="button"
+                className={`segment-btn ${theme === 'light' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={() => onChangeTheme('light')}
+              >
+                <Sun size={16} /> Світла тема
+              </button>
+            </div>
+          </section>
+
           {/* PWA Install & Local Backup */}
           <section className="card stack" style={{ padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -405,7 +443,7 @@ export default function ProfileView({
               </button>
             ) : (
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-                На iPhone (Safari): натисніть <strong>«Поділитися» → «На екран «Домой»»</strong>.
+                На iPhone (Safari): натисніть <strong>•••</strong> (або <strong>Поділитися ⬆️</strong>) → прокрутіть вниз → <strong>«На початковий екран»</strong>.
                 На Android (Chrome): меню <strong>⋮ → «Встановити додаток»</strong>.
               </p>
             )}

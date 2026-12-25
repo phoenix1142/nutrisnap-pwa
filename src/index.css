@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg-canvas: #f5f7f4;
   --bg-card: #ffffff;
   --bg-subtle: #eff3ee;
@@ -12,6 +13,8 @@
   --brand: #16a34a;
   --brand-bright: #22c55e;
   --brand-deep: #15803d;
+  --brand-btn-start: #22c55e;
+  --brand-btn-end: #15803d;
   --brand-glow: rgba(22, 163, 74, 0.22);
 
   --macro-carbs: #f59e0b;
@@ -20,13 +23,18 @@
   --macro-protein-bg: #e0f2fe;
   --macro-fat: #f43f5e;
   --macro-fat-bg: #ffe4e6;
-  --water: #06b6d4;
+  --water: #0891b2;
   --water-bg: #cffafe;
 
   --danger: #dc2626;
   --danger-bg: #fee2e2;
   --warn: #d97706;
   --warn-bg: #fef3c7;
+
+  --banner-warn-bg: #fef3c7;
+  --banner-warn-fg: #92400e;
+  --link-accent: #1d4ed8;
+  --chart-empty: #e5ece7;
 
   --border: rgba(16, 33, 24, 0.08);
   --border-strong: rgba(16, 33, 24, 0.14);
@@ -42,6 +50,52 @@
 
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-canvas: #0b110e;
+  --bg-card: #131c17;
+  --bg-subtle: #1b2720;
+  --bg-mint: rgba(34, 197, 94, 0.14);
+  --bg-mint-strong: rgba(34, 197, 94, 0.24);
+
+  --ink-primary: #eff7f2;
+  --ink-secondary: #a4b8ad;
+  --ink-muted: #768c80;
+
+  --brand: #22c55e;
+  --brand-bright: #4ade80;
+  --brand-deep: #4ade80;
+  --brand-btn-start: #22c55e;
+  --brand-btn-end: #16a34a;
+  --brand-glow: rgba(34, 197, 94, 0.28);
+
+  --macro-carbs: #fbbf24;
+  --macro-carbs-bg: rgba(245, 158, 11, 0.16);
+  --macro-protein: #38bdf8;
+  --macro-protein-bg: rgba(14, 165, 233, 0.16);
+  --macro-fat: #fb7185;
+  --macro-fat-bg: rgba(244, 63, 94, 0.16);
+  --water: #22d3ee;
+  --water-bg: rgba(6, 182, 212, 0.16);
+
+  --danger: #f87171;
+  --danger-bg: rgba(239, 68, 68, 0.18);
+  --warn: #fbbf24;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+
+  --banner-warn-bg: rgba(245, 158, 11, 0.16);
+  --banner-warn-fg: #fde68a;
+  --link-accent: #60a5fa;
+  --chart-empty: #223129;
+
+  --border: rgba(226, 245, 234, 0.09);
+  --border-strong: rgba(226, 245, 234, 0.17);
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
 }
 
 *,
@@ -1682,3 +1736,174 @@ img {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ================= THEME TOGGLE & DARK MODE POLISH ================= */
+.theme-toggle-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  transform: scale(1.05);
+}
+
+[data-theme='dark'] .mobile-bottom-nav {
+  background: rgba(15, 23, 19, 0.92);
+  border-top-color: var(--border);
+}
+
+[data-theme='dark'] .rail-scan-cta,
+[data-theme='dark'] .bottom-scan-fab,
+[data-theme='dark'] .btn-primary {
+  background: linear-gradient(135deg, var(--brand-btn-start), var(--brand-btn-end));
+  color: #06140b;
+}
+
+[data-theme='dark'] .week-day-btn.selected {
+  background: var(--brand);
+  color: #06140b;
+}
+
+[data-theme='dark'] .week-day-btn.selected .week-day-dot {
+  background: #06140b;
+}
+
+[data-theme='dark'] .hero-summary-card {
+  background: linear-gradient(180deg, #16221b 0%, #101914 100%);
+}
+
+[data-theme='dark'] .ring-track {
+  stroke: #223229;
+}
+
+[data-theme='dark'] .onboarding-banner {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(14, 165, 233, 0.13) 100%);
+  border-color: rgba(74, 222, 128, 0.25);
+}
+
+[data-theme='dark'] .meal-icon-box.breakfast {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+[data-theme='dark'] .meal-icon-box.lunch {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+[data-theme='dark'] .meal-icon-box.dinner {
+  background: rgba(14, 165, 233, 0.16);
+  color: #38bdf8;
+}
+
+[data-theme='dark'] .meal-icon-box.snack {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+}
+
+[data-theme='dark'] .meal-add-btn:hover {
+  color: #06140b;
+}
+
+[data-theme='dark'] .water-icon {
+  background: rgba(6, 182, 212, 0.16);
+  color: #22d3ee;
+}
+
+[data-theme='dark'] .water-glass-btn {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: #102028;
+}
+
+[data-theme='dark'] .quick-ai-card {
+  background: linear-gradient(145deg, #123222 0%, #184a30 100%);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+}
+
+[data-theme='dark'] .btn-secondary:hover {
+  background: #24352b;
+}
+
+[data-theme='dark'] .btn-white {
+  background: #eef7f2;
+  color: #0b1610;
+}
+
+[data-theme='dark'] .btn-white:hover {
+  background: #dcfce7;
+}
+
+[data-theme='dark'] .camera-dropzone {
+  background: linear-gradient(180deg, #131e18 0%, #0f1914 100%);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+
+[data-theme='dark'] .camera-dropzone.dragging {
+  background: rgba(34, 197, 94, 0.14);
+}
+
+[data-theme='dark'] .ai-status-banner.info {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #bae6fd;
+}
+
+[data-theme='dark'] .ai-status-banner.success {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.3);
+  color: #bbf7d0;
+}
+
+[data-theme='dark'] .ai-status-banner.warn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #fde68a;
+}
+
+[data-theme='dark'] .ai-status-banner.error {
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #fecdd3;
+}
+
+[data-theme='dark'] .portion-pill.active {
+  color: #06140b;
+}
+
+[data-theme='dark'] .calc-result-card {
+  background: linear-gradient(180deg, #16221b 0%, #101b15 100%);
+}
+
+[data-theme='dark'] .bmi-marker {
+  background: #eff7f2;
+  border-color: #0b110e;
+}
+
+[data-theme='dark'] .cat-pill.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #06140b;
+}
+
+[data-theme='dark'] .modal-backdrop {
+  background: rgba(3, 8, 5, 0.72);
+}
+
+[data-theme='dark'] .toast {
+  background: #1b2c22;
+  color: #eff7f2;
+  border: 1px solid rgba(74, 222, 128, 0.25);
+}
+

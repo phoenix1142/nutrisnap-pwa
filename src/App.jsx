@@ -6,6 +6,8 @@ import {
   UserRound,
   CheckCircle2,
   SlidersHorizontal,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import DiaryView from './components/DiaryView.jsx';
 import ScannerView from './components/ScannerView.jsx';
@@ -17,12 +19,15 @@ import {
   getEmptyDay,
   loadAppState,
   loadGeminiApiKey,
+  loadThemePreference,
   saveAppState,
   saveGeminiApiKey,
+  saveThemePreference,
 } from './utils/storage.js';
 
 export default function App() {
   const [state, setState] = useState(() => loadAppState());
+  const [theme, setTheme] = useState(() => loadThemePreference());
   const [activeTab, setActiveTab] = useState('diary'); // 'diary' | 'scan' | 'stats' | 'profile'
   const [selectedDate, setSelectedDate] = useState(() => formatDateKey(new Date()));
   const [scannerMealType, setScannerMealType] = useState('lunch');
@@ -35,6 +40,19 @@ export default function App() {
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    saveThemePreference(theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#0B110E' : '#F5F7F4');
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   // Detect optional server-configured Gemini API key
   useEffect(() => {
@@ -264,6 +282,19 @@ export default function App() {
         </button>
 
         <div className="rail-footer">
+          <button
+            id="theme-toggle-desktop"
+            type="button"
+            className="rail-btn"
+            style={{ justifyContent: 'space-between', background: 'var(--bg-subtle)' }}
+            onClick={toggleTheme}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              {theme === 'dark' ? 'Світла тема' : 'Темна тема'}
+            </span>
+          </button>
+
           <div className="rail-goal-chip">
             <div className="rail-goal-label">Денний ліміт</div>
             <div className="rail-goal-value tabular">{plan.dailyCalories} ккал</div>
@@ -284,14 +315,26 @@ export default function App() {
             </div>
             <span className="mobile-brand-name">NutriSnap</span>
           </div>
-          <button
-            type="button"
-            className="icon-pill-btn"
-            onClick={() => setActiveTab('profile')}
-          >
-            <SlidersHorizontal size={14} />
-            <span className="tabular">{plan.dailyCalories} ккал</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              id="theme-toggle-mobile"
+              type="button"
+              className="theme-toggle-btn"
+              aria-label={theme === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
+              title={theme === 'dark' ? 'Світла тема' : 'Темна тема'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+            <button
+              type="button"
+              className="icon-pill-btn"
+              onClick={() => setActiveTab('profile')}
+            >
+              <SlidersHorizontal size={14} />
+              <span className="tabular">{plan.dailyCalories} ккал</span>
+            </button>
+          </div>
         </header>
 
         {activeTab === 'diary' && (
@@ -334,6 +377,8 @@ export default function App() {
           <ProfileView
             profile={state.profile}
             onSaveProfile={handleSaveProfile}
+            theme={theme}
+            onChangeTheme={setTheme}
             geminiApiKey={geminiApiKey}
             serverGeminiConfigured={serverGeminiConfigured}
             onSaveApiKey={handleSaveApiKey}

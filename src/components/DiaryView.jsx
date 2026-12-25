@@ -413,7 +413,7 @@ export default function DiaryView({
               </div>
               <span
                 className="tabular"
-                style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0891b2' }}
+                style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--water)' }}
               >
                 {Math.min(100, Math.round(((dayData.waterMl || 0) / plan.waterMl) * 100))}%
               </span>

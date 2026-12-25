@@ -210,8 +210,8 @@ export default function ScannerView({
         <span
           className="icon-pill-btn"
           style={{
-            background: aiReady ? 'var(--bg-mint)' : 'var(--warn-bg)',
-            color: aiReady ? 'var(--brand-deep)' : '#92400e',
+            background: aiReady ? 'var(--bg-mint)' : 'var(--banner-warn-bg)',
+            color: aiReady ? 'var(--brand-deep)' : 'var(--banner-warn-fg)',
             borderColor: 'transparent',
           }}
         >
@@ -379,7 +379,7 @@ export default function ScannerView({
                     gap: 5,
                     fontSize: '0.8rem',
                     fontWeight: 700,
-                    color: '#1d4ed8',
+                    color: 'var(--link-accent)',
                   }}
                 >
                   Отримати безкоштовний Gemini API ключ за 30 секунд <ExternalLink size={13} />

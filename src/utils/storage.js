@@ -146,6 +146,26 @@ export function saveGeminiApiKey(key) {
   }
 }
 
+const THEME_STORAGE = 'nutrisnap_theme_v1';
+
+export function loadThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore
+  }
+  return 'dark';
+}
+
+export function saveThemePreference(theme) {
+  try {
+    localStorage.setItem(THEME_STORAGE, theme === 'light' ? 'light' : 'dark');
+  } catch {
+    // ignore
+  }
+}
+
 export function getEmptyDay() {
   return {
     meals: {

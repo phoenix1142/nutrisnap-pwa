@@ -168,10 +168,10 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
                     x2="328"
                     y1={limitY}
                     y2={limitY}
-                    stroke="#16a34a"
+                    stroke="var(--brand)"
                     strokeWidth="1.5"
                     strokeDasharray="5 4"
-                    opacity="0.7"
+                    opacity="0.75"
                   />
                   <text
                     x="328"
@@ -179,7 +179,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
                     textAnchor="end"
                     fontSize="10"
                     fontWeight="700"
-                    fill="#15803d"
+                    fill="var(--brand-deep)"
                   >
                     Норма {plan.dailyCalories}
                   </text>
@@ -193,7 +193,12 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
               const h = Math.max(4, (d.calories / maxChartKcal) * 124);
               const y = 152 - h;
               const isOver = d.calories > plan.dailyCalories * 1.03;
-              const fill = d.calories === 0 ? '#e5ece7' : isOver ? '#f43f5e' : '#22c55e';
+              const fill =
+                d.calories === 0
+                  ? 'var(--chart-empty)'
+                  : isOver
+                  ? 'var(--macro-fat)'
+                  : 'var(--brand-bright)';
               return (
                 <g key={d.dateKey}>
                   <rect x={x} y={y} width={barW} height={h} rx="8" fill={fill} />
@@ -204,7 +209,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
                       textAnchor="middle"
                       fontSize="9.5"
                       fontWeight="700"
-                      fill="#52665b"
+                      fill="var(--ink-secondary)"
                     >
                       {d.calories}
                     </text>
@@ -215,7 +220,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
                     textAnchor="middle"
                     fontSize="11"
                     fontWeight="700"
-                    fill="#102118"
+                    fill="var(--ink-primary)"
                   >
                     {d.weekday}
                   </text>
@@ -224,7 +229,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
                     y="183"
                     textAnchor="middle"
                     fontSize="9.5"
-                    fill="#7c8f85"
+                    fill="var(--ink-muted)"
                   >
                     {d.dayNum}
                   </text>
@@ -249,19 +254,19 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
               x2="322"
               y1={targetY}
               y2={targetY}
-              stroke="#0ea5e9"
+              stroke="var(--macro-protein)"
               strokeWidth="1.5"
               strokeDasharray="4 4"
-              opacity="0.7"
+              opacity="0.75"
             />
-            <text x="322" y={targetY - 5} textAnchor="end" fontSize="10" fontWeight="700" fill="#0284c7">
+            <text x="322" y={targetY - 5} textAnchor="end" fontSize="10" fontWeight="700" fill="var(--macro-protein)">
               Ціль {profile.targetWeight} кг
             </text>
 
             {weightPoints.length > 1 && (
               <polyline
                 fill="none"
-                stroke="#16a34a"
+                stroke="var(--brand)"
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -271,18 +276,18 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
 
             {weightPoints.map((p) => (
               <g key={p.date}>
-                <circle cx={p.x} cy={p.y} r="5" fill="#ffffff" stroke="#16a34a" strokeWidth="2.8" />
+                <circle cx={p.x} cy={p.y} r="5" fill="var(--bg-card)" stroke="var(--brand)" strokeWidth="2.8" />
                 <text
                   x={p.x}
                   y={p.y - 9}
                   textAnchor="middle"
                   fontSize="10"
                   fontWeight="700"
-                  fill="#102118"
+                  fill="var(--ink-primary)"
                 >
                   {p.weight}
                 </text>
-                <text x={p.x} y="158" textAnchor="middle" fontSize="9.5" fill="#7c8f85">
+                <text x={p.x} y="158" textAnchor="middle" fontSize="9.5" fill="var(--ink-muted)">
                   {p.date.slice(5).replace('-', '.')}
                 </text>
               </g>
