@@ -1,11 +1,55 @@
 import React, { useMemo, useState } from 'react';
-import { X, Search, Plus, Camera, Utensils } from 'lucide-react';
+import { X, Search, Plus, Camera, Utensils, Sparkles, Loader2, Barcode } from 'lucide-react';
 import { FOOD_CATEGORIES, FOOD_DATABASE } from '../data/foodDatabase.js';
 import { MEAL_TYPES } from '../utils/nutrition.js';
+import {
+  isBarcodeQuery,
+  lookupFoodByBarcode,
+  lookupFoodWithGemini,
+  searchLocalFoods,
+} from '../utils/foodSearch.js';
+
+function buildPortionPresets(food) {
+  const presets = [];
+  const seen = new Set();
+  const addPreset = (label, g) => {
+    const rounded = Math.round(g);
+    if (rounded <= 0 || seen.has(rounded)) return;
+    seen.add(rounded);
+    presets.push({ label, grams: rounded });
+  };
+
+  if (food?.unitGrams > 0) {
+    const u = food.unitGrams;
+    const lbl = food.unitLabel || '1 шт';
+    if (u <= 60) {
+      addPreset(`1 ${lbl} (${u} г)`, u);
+      addPreset(`2 × (${u * 2} г)`, u * 2);
+      addPreset(`3 × (${u * 3} г)`, u * 3);
+      addPreset('50 г', 50);
+      addPreset('100 г', 100);
+    } else if (u <= 120) {
+      addPreset(`0.5 × (${Math.round(u / 2)} г)`, Math.round(u / 2));
+      addPreset(`1 ${lbl}`, u);
+      addPreset(`2 × (${u * 2} г)`, u * 2);
+      addPreset('100 г', 100);
+    } else {
+      addPreset('100 г', 100);
+      addPreset(`1 ${lbl}`, u);
+      addPreset(`1.5 × (${Math.round(u * 1.5)} г)`, Math.round(u * 1.5));
+      addPreset('250 г', 250);
+    }
+    return presets;
+  }
+
+  [50, 100, 150, 200, 250, 350].forEach((g) => addPreset(`${g} г`, g));
+  return presets;
+}
 
 export default function FoodSearchModal({
   mealType,
   customFoods,
+  geminiApiKey,
   onClose,
   onAddEntry,
   onCreateCustomFood,
@@ -16,6 +60,12 @@ export default function FoodSearchModal({
   const [category, setCategory] = useState('all');
   const [selectedFood, setSelectedFood] = useState(null);
   const [grams, setGrams] = useState(150);
+
+  // Online AI / Barcode lookup state
+  const [onlineResults, setOnlineResults] = useState([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineError, setOnlineError] = useState('');
+  const [lastOnlineQuery, setLastOnlineQuery] = useState('');
 
   // Custom food form state
   const [customName, setCustomName] = useState('');
@@ -32,23 +82,90 @@ export default function FoodSearchModal({
   }, [customFoods]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return combinedFoods.filter((f) => {
-      const catOk = category === 'all' || f.category === category;
-      const qOk = !q || f.name.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
+    const primary = searchLocalFoods(combinedFoods, query, category);
+    // If user typed a search term inside a specific category and got 0 matches, search all categories automatically
+    if (primary.length === 0 && query.trim() && category !== 'all') {
+      return searchLocalFoods(combinedFoods, query, 'all');
+    }
+    return primary;
   }, [combinedFoods, query, category]);
+
+  const trimmedQuery = query.trim();
+  const isBarcode = isBarcodeQuery(trimmedQuery);
+
+  const handleQueryChange = (val) => {
+    setQuery(val);
+    setOnlineError('');
+    if (val.trim() !== lastOnlineQuery) {
+      setOnlineResults([]);
+    }
+  };
+
+  const handleOnlineLookup = async () => {
+    if (!trimmedQuery) return;
+    setOnlineLoading(true);
+    setOnlineError('');
+    setOnlineResults([]);
+    setLastOnlineQuery(trimmedQuery);
+    try {
+      if (isBarcode) {
+        const product = await lookupFoodByBarcode(trimmedQuery);
+        if (product) {
+          setOnlineResults([product]);
+        } else {
+          setOnlineError(
+            'Товар за цим штрих-кодом не знайдено у відкритій базі. Спробуйте ввести назву або знайти через ШІ.'
+          );
+        }
+      } else {
+        const items = await lookupFoodWithGemini(trimmedQuery, geminiApiKey);
+        if (items.length === 0) {
+          setOnlineError('ШІ не зміг визначити продукт. Спробуйте уточнити назву або додайте «Свою страву».');
+        } else {
+          setOnlineResults(items);
+        }
+      }
+    } catch (err) {
+      setOnlineError(
+        err instanceof Error ? err.message : 'Не вдалося виконати онлайн-пошук продукту.'
+      );
+    } finally {
+      setOnlineLoading(false);
+    }
+  };
 
   const handleSelect = (food) => {
     setSelectedFood(food);
-    setGrams(food.defaultGrams || 150);
+    setGrams(food.defaultGrams || 100);
   };
 
   const handleConfirmAdd = () => {
     if (!selectedFood) return;
     const g = Math.max(1, Number(grams) || 100);
     const factor = g / 100;
+
+    // Auto-save online/AI/barcode-found items to local customFoods so next search is instant & offline!
+    if (selectedFood.sourceTag) {
+      const alreadySaved = (customFoods || []).some(
+        (c) => c.name.toLowerCase() === selectedFood.name.toLowerCase()
+      );
+      if (!alreadySaved) {
+        onCreateCustomFood({
+          id: `saved-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          name: selectedFood.name,
+          brand: selectedFood.brand || '',
+          category: selectedFood.category || 'dishes',
+          defaultGrams: selectedFood.defaultGrams || Math.round(g),
+          unitLabel: selectedFood.unitLabel || '',
+          unitGrams: selectedFood.unitGrams || 0,
+          calories: selectedFood.calories,
+          protein: selectedFood.protein,
+          fat: selectedFood.fat,
+          carbs: selectedFood.carbs,
+        });
+      }
+    }
+
     onAddEntry(mealType, {
       id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: selectedFood.name,
@@ -57,7 +174,7 @@ export default function FoodSearchModal({
       protein: Number((selectedFood.protein * factor).toFixed(1)),
       fat: Number((selectedFood.fat * factor).toFixed(1)),
       carbs: Number((selectedFood.carbs * factor).toFixed(1)),
-      source: 'manual',
+      source: selectedFood.sourceTag === 'ШІ-база' ? 'ai' : 'manual',
       createdAt: Date.now(),
     });
     onClose();
@@ -98,6 +215,8 @@ export default function FoodSearchModal({
     });
     onClose();
   };
+
+  const portionPresets = useMemo(() => buildPortionPresets(selectedFood), [selectedFood]);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Додати продукт">
@@ -165,12 +284,35 @@ export default function FoodSearchModal({
                   id="food-search-input"
                   type="text"
                   className="text-input"
-                  style={{ paddingLeft: 40 }}
-                  placeholder="Пошук: борщ, гречка, курка, вівсянка, сирники..."
+                  style={{ paddingLeft: 40, paddingRight: trimmedQuery ? 38 : 14 }}
+                  placeholder="Шашлик, Мілка, Біла ніч, Пташине молоко або штрих-код..."
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  autoFocus
+                  onChange={(e) => handleQueryChange(e.target.value)}
                 />
+                {trimmedQuery && (
+                  <button
+                    type="button"
+                    aria-label="Очистити пошук"
+                    onClick={() => handleQueryChange('')}
+                    style={{
+                      position: 'absolute',
+                      right: 10,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      border: 'none',
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--ink-secondary)',
+                      width: 24,
+                      height: 24,
+                      borderRadius: '50%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
 
               <div className="cat-pills">
@@ -186,10 +328,85 @@ export default function FoodSearchModal({
                 ))}
               </div>
 
+              {/* Online Barcode or Free AI Text Lookup trigger */}
+              {trimmedQuery.length >= 2 && (
+                <button
+                  id="ai-text-lookup-btn"
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  disabled={onlineLoading}
+                  onClick={handleOnlineLookup}
+                >
+                  {onlineLoading ? (
+                    <>
+                      <Loader2 size={15} className="spin" /> Шукаю «{trimmedQuery}»...
+                    </>
+                  ) : isBarcode ? (
+                    <>
+                      <Barcode size={15} /> Знайти товар за штрих-кодом {trimmedQuery}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={15} color="var(--brand)" /> Знайти через ШІ: «{trimmedQuery}»
+                    </>
+                  )}
+                </button>
+              )}
+
+              {onlineError && (
+                <div className="ai-status-banner warn" style={{ marginBottom: 0, padding: '9px 12px', fontSize: '0.8rem' }}>
+                  <span>{onlineError}</span>
+                </div>
+              )}
+
               <div className="food-list-scroll">
-                {filtered.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--ink-muted)' }}>
-                    Нічого не знайдено. Спробуйте іншу назву або додайте «Свою страву».
+                {onlineResults.length > 0 && (
+                  <>
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: 'var(--brand)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        padding: '2px 4px',
+                      }}
+                    >
+                      Знайдено онлайн ({onlineResults.length})
+                    </div>
+                    {onlineResults.map((food) => (
+                      <button
+                        key={food.id}
+                        type="button"
+                        className="food-pick-row"
+                        style={{ borderColor: 'rgba(34, 197, 94, 0.35)' }}
+                        onClick={() => handleSelect(food)}
+                      >
+                        <div style={{ minWidth: 0, textAlign: 'left' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>{food.name}</span>
+                            <span className="ai-mini-badge">{food.sourceTag}</span>
+                          </div>
+                          <div className="meal-meta tabular">
+                            на 100 г: Б {food.protein} · Ж {food.fat} · В {food.carbs}
+                            {food.unitGrams > 0 && food.unitLabel ? ` · ${food.unitLabel} ≈ ${food.unitGrams} г` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <span className="tabular" style={{ fontWeight: 800, color: 'var(--brand-deep)' }}>
+                            {food.calories} ккал
+                          </span>
+                          <Plus size={16} color="var(--brand)" />
+                        </div>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {filtered.length === 0 && onlineResults.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '18px 12px', color: 'var(--ink-muted)', fontSize: '0.86rem' }}>
+                    У локальній базі не знайдено. Натисніть кнопку <strong>«Знайти через ШІ»</strong> вище — ШІ знайде калорійність будь-якої страви чи бренду й збереже в базу!
                   </div>
                 ) : (
                   filtered.map((food) => (
@@ -199,13 +416,16 @@ export default function FoodSearchModal({
                       className="food-pick-row"
                       onClick={() => handleSelect(food)}
                     >
-                      <div>
+                      <div style={{ minWidth: 0, textAlign: 'left' }}>
                         <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{food.name}</div>
                         <div className="meal-meta tabular">
                           на 100 г: Б {food.protein} · Ж {food.fat} · В {food.carbs}
+                          {food.unitGrams > 0 && food.unitLabel
+                            ? ` · 1 ${food.unitLabel} ≈ ${Math.round((food.calories * food.unitGrams) / 100)} ккал`
+                            : ''}
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <span className="tabular" style={{ fontWeight: 800, color: 'var(--brand-deep)' }}>
                           {food.calories} ккал
                         </span>
@@ -244,14 +464,14 @@ export default function FoodSearchModal({
                   onChange={(e) => setGrams(e.target.value)}
                 />
                 <div className="portion-pills" style={{ marginTop: 6 }}>
-                  {[50, 100, 150, 200, 250, 350].map((preset) => (
+                  {portionPresets.map((preset) => (
                     <button
-                      key={preset}
+                      key={`${preset.label}-${preset.grams}`}
                       type="button"
-                      className={`portion-pill ${Number(grams) === preset ? 'active' : ''}`}
-                      onClick={() => setGrams(preset)}
+                      className={`portion-pill ${Number(grams) === preset.grams ? 'active' : ''}`}
+                      onClick={() => setGrams(preset.grams)}
                     >
-                      {preset} г
+                      {preset.label}
                     </button>
                   ))}
                 </div>

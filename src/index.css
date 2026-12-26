@@ -108,7 +108,16 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -118,8 +127,18 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100dvh;
-  overflow-x: clip;
+  width: 100%;
   max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  position: relative;
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 button,
@@ -149,7 +168,7 @@ img {
   min-height: 100dvh;
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
+  overflow-x: hidden;
 }
 
 /* Desktop Left Sidebar */
@@ -300,14 +319,16 @@ img {
   flex: 1;
   min-width: 0;
   padding: calc(14px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
-  max-width: 1180px;
+  max-width: 100%;
   margin: 0 auto;
   width: 100%;
+  overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
 @media (min-width: 960px) {
   .app-main {
+    max-width: 1180px;
     padding: 28px 34px 44px;
   }
 }
@@ -373,6 +394,9 @@ img {
   left: 0;
   right: 0;
   bottom: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -1168,11 +1192,13 @@ img {
 .text-input,
 .select-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 11px 14px;
   border-radius: 13px;
   border: 1.5px solid var(--border-strong);
   background: var(--bg-card);
-  font-size: 0.94rem;
+  font-size: 16px;
   font-weight: 500;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -1595,6 +1621,8 @@ img {
   justify-content: center;
   z-index: 60;
   padding: 0;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 @media (min-width: 720px) {
@@ -1606,7 +1634,7 @@ img {
 
 .modal-sheet {
   width: 100%;
-  max-width: 580px;
+  max-width: min(580px, 100%);
   max-height: 88dvh;
   background: var(--bg-card);
   border-radius: 24px 24px 0 0;
@@ -1642,6 +1670,8 @@ img {
 .modal-body {
   padding: 16px 20px 22px;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 14px;

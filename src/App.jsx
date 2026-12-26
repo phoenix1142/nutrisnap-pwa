@@ -765,6 +765,7 @@ export default function App() {
         <FoodSearchModal
           mealType={addFoodMealType}
           customFoods={state.customFoods}
+          geminiApiKey={geminiApiKey}
           onClose={() => setAddFoodMealType(null)}
           onAddEntry={handleAddEntry}
           onCreateCustomFood={handleCreateCustomFood}
