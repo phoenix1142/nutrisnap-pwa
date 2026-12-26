@@ -78,6 +78,43 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  // Silent auto-sync from Garmin Personal API on app launch when configured (throttled to every 10 min)
+  useEffect(() => {
+    if (!garminConfig.apiKey) return;
+    if (!garminConfig.proxyUrl && !serverGarminSupported) return;
+    const lastMs = garminConfig.lastSyncAt ? new Date(garminConfig.lastSyncAt).getTime() : 0;
+    if (Date.now() - lastMs < 10 * 60 * 1000) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setGarminSyncing(true);
+        const todayKey = formatDateKey(new Date());
+        const startDate = shiftDateKey(todayKey, -14);
+        const byDate = await syncGarminPersonalApi({
+          apiKey: garminConfig.apiKey,
+          proxyUrl: garminConfig.proxyUrl,
+          startDate,
+          endDate: todayKey,
+          serverBackendAvailable: serverGarminSupported,
+        });
+        if (cancelled) return;
+        const nextCfg = { ...garminConfig, lastSyncAt: new Date().toISOString() };
+        saveGarminConfig(nextCfg);
+        setGarminConfig(nextCfg);
+        handleImportGarminBatch(byDate);
+      } catch {
+        // fail silently on background auto-sync; user can still trigger manually
+      } finally {
+        if (!cancelled) setGarminSyncing(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [serverGarminSupported]);
+
   // Capture Android/Chrome PWA install prompt
   useEffect(() => {
     const handler = (e) => {
