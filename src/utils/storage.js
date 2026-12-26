@@ -170,34 +170,80 @@ export function saveThemePreference(theme) {
 }
 
 const GARMIN_CONFIG_STORAGE = 'nutrisnap_garmin_cfg_v1';
+export const DEFAULT_EXISTING_GARMIN_KEY_DATE = '2026-12-26';
 
 export function loadGarminConfig() {
   try {
     const raw = localStorage.getItem(GARMIN_CONFIG_STORAGE);
-    if (!raw) return { apiKey: '', proxyUrl: '', lastSyncAt: null };
+    if (!raw) {
+      return {
+        apiKey: '',
+        proxyUrl: '',
+        lastSyncAt: null,
+        keyCreatedAt: null,
+        keyExpiryDays: 365,
+      };
+    }
     const parsed = JSON.parse(raw);
+    const apiKey = String(parsed.apiKey || '');
+    const keyExpiryDays = Number(parsed.keyExpiryDays) > 0 ? Number(parsed.keyExpiryDays) : 365;
+    // Existing saved keys created before reminder tracking count from 2026-12-26
+    const keyCreatedAt = apiKey
+      ? String(parsed.keyCreatedAt || DEFAULT_EXISTING_GARMIN_KEY_DATE)
+      : null;
     return {
-      apiKey: String(parsed.apiKey || ''),
+      apiKey,
       proxyUrl: String(parsed.proxyUrl || ''),
       lastSyncAt: parsed.lastSyncAt || null,
+      keyCreatedAt,
+      keyExpiryDays,
     };
   } catch {
-    return { apiKey: '', proxyUrl: '', lastSyncAt: null };
+    return {
+      apiKey: '',
+      proxyUrl: '',
+      lastSyncAt: null,
+      keyCreatedAt: null,
+      keyExpiryDays: 365,
+    };
   }
 }
 
 export function saveGarminConfig(cfg) {
   try {
-    localStorage.setItem(
-      GARMIN_CONFIG_STORAGE,
-      JSON.stringify({
-        apiKey: String(cfg?.apiKey || '').trim(),
-        proxyUrl: String(cfg?.proxyUrl || '').trim(),
-        lastSyncAt: cfg?.lastSyncAt || null,
-      })
-    );
+    const prev = loadGarminConfig();
+    const apiKey = String(cfg?.apiKey ?? prev.apiKey ?? '').trim();
+    const proxyUrl = String(cfg?.proxyUrl ?? prev.proxyUrl ?? '').trim();
+    const lastSyncAt = cfg?.lastSyncAt !== undefined ? cfg.lastSyncAt : prev.lastSyncAt || null;
+    const keyExpiryDays =
+      Number(cfg?.keyExpiryDays) > 0
+        ? Number(cfg.keyExpiryDays)
+        : prev.keyExpiryDays || 365;
+
+    let keyCreatedAt = null;
+    if (apiKey) {
+      const keyChanged = prev.apiKey && prev.apiKey !== apiKey;
+      const isNewlyAdded = !prev.apiKey;
+      if (cfg?.keyCreatedAt && !keyChanged) {
+        keyCreatedAt = String(cfg.keyCreatedAt);
+      } else if (keyChanged || isNewlyAdded) {
+        keyCreatedAt = String(cfg?.keyCreatedAt || formatDateKey(new Date()));
+      } else {
+        keyCreatedAt = String(prev.keyCreatedAt || DEFAULT_EXISTING_GARMIN_KEY_DATE);
+      }
+    }
+
+    const next = {
+      apiKey,
+      proxyUrl,
+      lastSyncAt,
+      keyCreatedAt,
+      keyExpiryDays,
+    };
+    localStorage.setItem(GARMIN_CONFIG_STORAGE, JSON.stringify(next));
+    return next;
   } catch {
-    // ignore
+    return cfg;
   }
 }
 

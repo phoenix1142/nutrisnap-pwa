@@ -18,6 +18,7 @@ import {
   MACRO_PRESETS,
   calculateNutritionPlan,
 } from '../utils/nutrition.js';
+import { getGarminKeyExpiryInfo } from '../utils/garminSync.js';
 
 export default function ProfileView({
   profile,
@@ -39,6 +40,7 @@ export default function ProfileView({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const previewPlan = calculateNutritionPlan(draft);
+  const garminKeyExpiry = getGarminKeyExpiryInfo(garminConfig);
 
   const bmiMarkerPct = Math.min(96, Math.max(4, ((previewPlan.bmi - 15) / (36 - 15)) * 100));
 
@@ -405,6 +407,26 @@ export default function ProfileView({
               <code>Activities.csv</code> / <code>.tcx</code> або налаштуйте авто-синк на iPhone.
               Спалені калорії {profile.addBurnedToLimit !== false ? 'додаються до денного ліміту' : 'відображаються окремо'}.
             </p>
+            {garminKeyExpiry && (
+              <div
+                className={`ai-status-banner ${
+                  garminKeyExpiry.daysLeft <= 0
+                    ? 'error'
+                    : garminKeyExpiry.shouldRemind
+                    ? 'warn'
+                    : 'success'
+                }`}
+                style={{ marginBottom: 0, padding: '9px 12px', fontSize: '0.8rem' }}
+              >
+                <span>
+                  {garminKeyExpiry.daysLeft < 0
+                    ? `Ключ Garmin прострочено (${garminKeyExpiry.formattedExpiresAt}). Потрібно створити новий.`
+                    : garminKeyExpiry.daysLeft === 0
+                    ? `Ключ Garmin закінчується сьогодні (${garminKeyExpiry.formattedExpiresAt})!`
+                    : `Ключ Garmin діє до ${garminKeyExpiry.formattedExpiresAt} (залишилось ${garminKeyExpiry.daysLeft} дн.). Нагадування — за 14 дн.`}
+                </span>
+              </div>
+            )}
             {garminConfig?.lastSyncAt && (
               <div style={{ fontSize: '0.78rem', color: 'var(--brand-deep)', fontWeight: 600 }}>
                 Остання синхронізація:{' '}

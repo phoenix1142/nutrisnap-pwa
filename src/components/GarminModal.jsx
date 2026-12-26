@@ -13,15 +13,19 @@ import {
   Flame,
   Footprints,
   Code2,
+  Clock,
 } from 'lucide-react';
 import {
   CLOUDFLARE_WORKER_SNIPPET,
+  GARMIN_KEY_EXPIRY_OPTIONS,
   WORKOUT_PRESETS,
+  getGarminKeyExpiryInfo,
   parseGarminCsv,
   parseGarminTcx,
   syncGarminPersonalApi,
 } from '../utils/garminSync.js';
 import { formatDateKey, shiftDateKey } from '../utils/nutrition.js';
+import { DEFAULT_EXISTING_GARMIN_KEY_DATE } from '../utils/storage.js';
 
 export default function GarminModal({
   selectedDate,
@@ -37,6 +41,10 @@ export default function GarminModal({
   const [tab, setTab] = useState('api'); // 'api' | 'file' | 'iphone' | 'manual'
   const [apiKey, setApiKey] = useState(garminConfig.apiKey || '');
   const [proxyUrl, setProxyUrl] = useState(garminConfig.proxyUrl || '');
+  const [keyCreatedAt, setKeyCreatedAt] = useState(
+    garminConfig.keyCreatedAt || DEFAULT_EXISTING_GARMIN_KEY_DATE
+  );
+  const [keyExpiryDays, setKeyExpiryDays] = useState(garminConfig.keyExpiryDays || 365);
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -56,6 +64,35 @@ export default function GarminModal({
 
   const addBurned = profile.addBurnedToLimit !== false;
   const calorieMode = profile.garminCalorieMode || 'all_active';
+  const keyExpiryInfo = getGarminKeyExpiryInfo({
+    apiKey: apiKey.trim(),
+    keyCreatedAt,
+    keyExpiryDays,
+  });
+
+  const handleSelectExpiryDays = (days) => {
+    setKeyExpiryDays(days);
+    onSaveGarminConfig({
+      ...garminConfig,
+      apiKey,
+      proxyUrl,
+      keyCreatedAt,
+      keyExpiryDays: days,
+    });
+  };
+
+  const handleChangeKeyCreatedAt = (dateVal) => {
+    setKeyCreatedAt(dateVal);
+    if (dateVal) {
+      onSaveGarminConfig({
+        ...garminConfig,
+        apiKey,
+        proxyUrl,
+        keyCreatedAt: dateVal,
+        keyExpiryDays,
+      });
+    }
+  };
 
   const baseAppUrl =
     typeof window !== 'undefined'
@@ -95,7 +132,17 @@ export default function GarminModal({
       });
 
       const nowIso = new Date().toISOString();
-      onSaveGarminConfig({ apiKey, proxyUrl, lastSyncAt: nowIso });
+      const keyReplaced = Boolean(garminConfig.apiKey && garminConfig.apiKey !== apiKey.trim());
+      const nextCreatedAt = keyReplaced ? todayKey : keyCreatedAt || todayKey;
+      if (keyReplaced) setKeyCreatedAt(todayKey);
+
+      onSaveGarminConfig({
+        apiKey,
+        proxyUrl,
+        lastSyncAt: nowIso,
+        keyCreatedAt: nextCreatedAt,
+        keyExpiryDays,
+      });
       const stats = onImportGarminBatch(byDate, { silent: true });
 
       if (meta.totalDaysWithData === 0) {
@@ -138,8 +185,19 @@ export default function GarminModal({
   };
 
   const handleSaveApiSettingsOnly = () => {
-    onSaveGarminConfig({ ...garminConfig, apiKey, proxyUrl });
-    setStatusMsg('Налаштування Garmin збережено локально.');
+    const todayKey = formatDateKey(new Date());
+    const keyReplaced = Boolean(garminConfig.apiKey && garminConfig.apiKey !== apiKey.trim());
+    const nextCreatedAt = keyReplaced ? todayKey : keyCreatedAt || todayKey;
+    if (keyReplaced) setKeyCreatedAt(todayKey);
+
+    onSaveGarminConfig({
+      ...garminConfig,
+      apiKey,
+      proxyUrl,
+      keyCreatedAt: nextCreatedAt,
+      keyExpiryDays,
+    });
+    setStatusMsg('Налаштування Garmin та термін дії ключа збережено.');
     setErrorMsg('');
   };
 
@@ -412,6 +470,104 @@ export default function GarminModal({
                 >
                   Зберегти
                 </button>
+              </div>
+
+              {/* Garmin API Key Expiry & Reminder Tracker */}
+              <div
+                id="garmin-key-expiry-card"
+                className="card stack"
+                style={{ padding: 12, gap: 10, background: 'var(--bg-canvas)' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: '0.84rem' }}>
+                    <Clock size={15} color="var(--garmin-accent)" />
+                    <span>Нагадування про термін дії ключа</span>
+                  </div>
+                  {keyExpiryInfo && (
+                    <span
+                      className="tabular"
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        color:
+                          keyExpiryInfo.daysLeft <= 0
+                            ? '#ef4444'
+                            : keyExpiryInfo.shouldRemind
+                            ? '#f59e0b'
+                            : 'var(--brand)',
+                      }}
+                    >
+                      {keyExpiryInfo.daysLeft < 0
+                        ? 'Прострочено'
+                        : keyExpiryInfo.daysLeft === 0
+                        ? 'Сьогодні'
+                        : `${keyExpiryInfo.daysLeft} дн.`}
+                    </span>
+                  )}
+                </div>
+
+                {keyExpiryInfo && (
+                  <div
+                    className={`ai-status-banner ${
+                      keyExpiryInfo.daysLeft <= 0
+                        ? 'error'
+                        : keyExpiryInfo.shouldRemind
+                        ? 'warn'
+                        : 'success'
+                    }`}
+                    style={{ marginBottom: 0, padding: '8px 11px', fontSize: '0.78rem' }}
+                  >
+                    <span>
+                      {keyExpiryInfo.daysLeft < 0
+                        ? `Ключ діяв до ${keyExpiryInfo.formattedExpiresAt}. Створіть новий у Garmin Connect і вставте вище.`
+                        : keyExpiryInfo.daysLeft === 0
+                        ? `Термін дії ключа закінчується сьогодні (${keyExpiryInfo.formattedExpiresAt})! Оновіть його в Garmin Connect.`
+                        : `Діє до ${keyExpiryInfo.formattedExpiresAt} (створено ${keyExpiryInfo.formattedCreatedAt}). Нагадування на головному екрані зʼявиться за 14 днів до завершення.`}
+                    </span>
+                  </div>
+                )}
+
+                <div className="field-group" style={{ gap: 5 }}>
+                  <span className="field-label" style={{ fontSize: '0.74rem' }}>
+                    Термін дії, обраний у Garmin Connect
+                  </span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                    {GARMIN_KEY_EXPIRY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.days}
+                        type="button"
+                        className={`segment-btn ${Number(keyExpiryDays) === opt.days ? 'active' : ''}`}
+                        style={{ fontSize: '0.74rem', padding: '6px 4px' }}
+                        onClick={() => handleSelectExpiryDays(opt.days)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="field-group" style={{ gap: 5 }}>
+                  <label className="field-label" htmlFor="garmin-key-created-input" style={{ fontSize: '0.74rem' }}>
+                    Дата створення поточного ключа
+                  </label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      id="garmin-key-created-input"
+                      type="date"
+                      className="text-input tabular"
+                      style={{ flex: 1, padding: '8px 10px', fontSize: '0.82rem' }}
+                      value={keyCreatedAt}
+                      onChange={(e) => handleChangeKeyCreatedAt(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleChangeKeyCreatedAt(formatDateKey(new Date()))}
+                    >
+                      Сьогодні
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {!serverBackendAvailable && (

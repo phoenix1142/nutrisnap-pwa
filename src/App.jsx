@@ -30,6 +30,7 @@ import {
 } from './utils/storage.js';
 import {
   getDayBurnedCalories,
+  getGarminKeyExpiryInfo,
   parseUrlGarminSync,
   syncGarminPersonalApi,
 } from './utils/garminSync.js';
@@ -43,6 +44,7 @@ export default function App() {
   const [addFoodMealType, setAddFoodMealType] = useState(null);
   const [garminModalOpen, setGarminModalOpen] = useState(false);
   const [garminConfig, setGarminConfig] = useState(() => loadGarminConfig());
+  const garminKeyExpiry = useMemo(() => getGarminKeyExpiryInfo(garminConfig), [garminConfig]);
   const [garminSyncing, setGarminSyncing] = useState(false);
   const [geminiApiKey, setGeminiApiKey] = useState(() => loadGeminiApiKey());
   const [serverGeminiConfigured, setServerGeminiConfigured] = useState(false);
@@ -364,8 +366,8 @@ export default function App() {
   };
 
   const handleSaveGarminConfig = (nextCfg) => {
-    saveGarminConfig(nextCfg);
-    setGarminConfig(nextCfg);
+    const saved = saveGarminConfig(nextCfg);
+    setGarminConfig(saved);
   };
 
   const handleQuickGarminSync = async () => {
@@ -744,10 +746,17 @@ export default function App() {
           id="nav-garmin-mobile"
           type="button"
           className="bottom-tab"
+          style={{ position: 'relative' }}
           onClick={() => setGarminModalOpen(true)}
         >
           <Watch size={20} />
           <span>Garmin</span>
+          {garminKeyExpiry?.shouldRemind && (
+            <span
+              className={`garmin-nav-dot ${garminKeyExpiry.daysLeft <= 0 ? 'expired' : ''}`}
+              aria-label="Оновіть ключ Garmin"
+            />
+          )}
         </button>
       </nav>
 

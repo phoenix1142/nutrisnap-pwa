@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Footprints,
   Heart,
+  Clock,
 } from 'lucide-react';
 import {
   MEAL_TYPES,
@@ -27,7 +28,7 @@ import {
   sumEntries,
   formatDateKey,
 } from '../utils/nutrition.js';
-import { getDayBurnedCalories } from '../utils/garminSync.js';
+import { getDayBurnedCalories, getGarminKeyExpiryInfo } from '../utils/garminSync.js';
 
 function MealIcon({ type }) {
   if (type === 'sunrise') return <Sunrise size={20} />;
@@ -67,6 +68,7 @@ export default function DiaryView({
   const addBurned = profile.addBurnedToLimit !== false;
   const calorieMode = profile.garminCalorieMode || 'all_active';
   const burned = getDayBurnedCalories(dayData, calorieMode);
+  const keyExpiry = getGarminKeyExpiryInfo(garminConfig);
   const baseLimit = plan.dailyCalories;
   const effectiveLimit = addBurned ? baseLimit + burned : baseLimit;
   const remaining = effectiveLimit - eaten;
@@ -156,6 +158,41 @@ export default function DiaryView({
           </button>
         </div>
       </div>
+
+      {keyExpiry?.shouldRemind && (
+        <div
+          id="garmin-expiry-reminder-banner"
+          className={`garmin-expiry-banner ${keyExpiry.daysLeft <= 0 ? 'expired' : 'warning'}`}
+          role="alert"
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: '0.84rem', lineHeight: 1.4 }}>
+              <strong>
+                {keyExpiry.daysLeft < 0
+                  ? 'Термін дії ключа Garmin Connect закінчився'
+                  : keyExpiry.daysLeft === 0
+                  ? 'Ключ Garmin Connect закінчується сьогодні!'
+                  : `Ключ Garmin Connect закінчується через ${keyExpiry.daysLeft} дн.`}
+              </strong>
+              <div>
+                {keyExpiry.daysLeft <= 0
+                  ? `Діяв до ${keyExpiry.formattedExpiresAt}. Створіть новий безкоштовний ключ у Garmin Connect, щоб калорії знову підтягувались.`
+                  : `Діє до ${keyExpiry.formattedExpiresAt}. Оновіть безкоштовний API-ключ заздалегідь, щоб синхронізація не зупинилась.`}
+              </div>
+            </div>
+          </div>
+          <button
+            id="garmin-renew-key-btn"
+            type="button"
+            className="btn btn-primary btn-sm"
+            style={{ flexShrink: 0 }}
+            onClick={onOpenGarmin}
+          >
+            Оновити ключ
+          </button>
+        </div>
+      )}
 
       {!profile.onboardingDone && (
         <div className="onboarding-banner">

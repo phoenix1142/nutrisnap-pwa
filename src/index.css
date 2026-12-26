@@ -1999,4 +1999,55 @@ img {
   color: var(--ink-primary);
 }
 
+.garmin-expiry-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border: 1px solid;
+}
+
+.garmin-expiry-banner.warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #92400e;
+}
+
+[data-theme='dark'] .garmin-expiry-banner.warning {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+}
+
+.garmin-expiry-banner.expired {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.38);
+  color: #991b1b;
+}
+
+[data-theme='dark'] .garmin-expiry-banner.expired {
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+}
+
+.garmin-nav-dot {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px var(--bg-card);
+}
+
+.garmin-nav-dot.expired {
+  background: #ef4444;
+}
+
+
 

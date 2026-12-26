@@ -22,6 +22,88 @@ export const WORKOUT_PRESETS = [
   { id: 'yoga', label: 'Йога / Стретчинг', kcalPerMin: 3.5 },
 ];
 
+export const GARMIN_KEY_EXPIRY_OPTIONS = [
+  { days: 30, label: '30 дн.' },
+  { days: 90, label: '90 дн.' },
+  { days: 180, label: '180 дн.' },
+  { days: 365, label: '1 рік' },
+];
+
+export const GARMIN_REMINDER_WINDOW_DAYS = 14;
+
+const UK_MONTHS_SHORT = [
+  'січ.',
+  'лют.',
+  'бер.',
+  'квіт.',
+  'трав.',
+  'черв.',
+  'лип.',
+  'серп.',
+  'вер.',
+  'жовт.',
+  'лист.',
+  'груд.',
+];
+
+function formatUkShortDate(dateKey) {
+  const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateKey || '';
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  return `${day} ${UK_MONTHS_SHORT[monthIdx] || m[2]} ${year}`;
+}
+
+function dateKeyToUtcMs(dateKey) {
+  const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return NaN;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function utcMsToDateKey(ms) {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getGarminKeyExpiryInfo(garminConfig, now = new Date()) {
+  if (!garminConfig?.apiKey) return null;
+
+  const createdAt = formatGarminDate(garminConfig.keyCreatedAt) || '2026-12-26';
+  const expiryDays = Number(garminConfig.keyExpiryDays) > 0 ? Number(garminConfig.keyExpiryDays) : 365;
+  const createdMs = dateKeyToUtcMs(createdAt);
+  if (Number.isNaN(createdMs)) return null;
+
+  const expiresMs = createdMs + expiryDays * 86400000;
+  const expiresAt = utcMsToDateKey(expiresMs);
+
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+  const todayMs = dateKeyToUtcMs(todayKey);
+  const daysLeft = Math.round((expiresMs - todayMs) / 86400000);
+
+  let status = 'ok';
+  if (daysLeft < 0) status = 'expired';
+  else if (daysLeft === 0) status = 'expired_today';
+  else if (daysLeft <= 7) status = 'urgent';
+  else if (daysLeft <= GARMIN_REMINDER_WINDOW_DAYS) status = 'warning';
+
+  return {
+    createdAt,
+    expiryDays,
+    expiresAt,
+    daysLeft,
+    status,
+    shouldRemind: daysLeft <= GARMIN_REMINDER_WINDOW_DAYS,
+    formattedCreatedAt: formatUkShortDate(createdAt),
+    formattedExpiresAt: formatUkShortDate(expiresAt),
+  };
+}
+
 export function formatGarminDate(raw) {
   if (!raw) return null;
   const str = String(raw).trim();
