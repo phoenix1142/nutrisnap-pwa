@@ -1,53 +1,53 @@
 :root {
   color-scheme: light;
-  --bg-canvas: #f5f7f4;
+  --bg-canvas: #f6f7f6;
   --bg-card: #ffffff;
-  --bg-subtle: #eff3ee;
-  --bg-mint: #eafaf0;
-  --bg-mint-strong: #d3f5df;
+  --bg-subtle: #eff1ef;
+  --bg-mint: rgba(22, 163, 74, 0.1);
+  --bg-mint-strong: rgba(22, 163, 74, 0.16);
 
-  --ink-primary: #102118;
-  --ink-secondary: #52665b;
-  --ink-muted: #7c8f85;
+  --ink-primary: #111814;
+  --ink-secondary: #5c6b63;
+  --ink-muted: #8a9790;
 
   --brand: #16a34a;
   --brand-bright: #22c55e;
   --brand-deep: #15803d;
-  --brand-btn-start: #22c55e;
-  --brand-btn-end: #15803d;
-  --brand-glow: rgba(22, 163, 74, 0.22);
+  --brand-btn-start: #1ea850;
+  --brand-btn-end: #169343;
+  --brand-glow: rgba(22, 163, 74, 0.14);
 
-  --macro-carbs: #f59e0b;
-  --macro-carbs-bg: #fef3c7;
+  --macro-carbs: #eab308;
+  --macro-carbs-bg: rgba(234, 179, 8, 0.14);
   --macro-protein: #0ea5e9;
-  --macro-protein-bg: #e0f2fe;
+  --macro-protein-bg: rgba(14, 165, 233, 0.14);
   --macro-fat: #f43f5e;
-  --macro-fat-bg: #ffe4e6;
-  --water: #0891b2;
-  --water-bg: #cffafe;
+  --macro-fat-bg: rgba(244, 63, 94, 0.14);
+  --water: #06b6d4;
+  --water-bg: rgba(6, 182, 212, 0.12);
 
   --danger: #dc2626;
-  --danger-bg: #fee2e2;
+  --danger-bg: rgba(220, 38, 38, 0.1);
   --warn: #d97706;
-  --warn-bg: #fef3c7;
+  --warn-bg: rgba(217, 119, 6, 0.12);
 
   --banner-warn-bg: #fef3c7;
   --banner-warn-fg: #92400e;
   --link-accent: #1d4ed8;
-  --chart-empty: #e5ece7;
+  --chart-empty: #e8ece9;
   --garmin-accent: #ea580c;
-  --garmin-bg: #ffedd5;
+  --garmin-bg: rgba(234, 88, 12, 0.1);
 
-  --border: rgba(16, 33, 24, 0.08);
-  --border-strong: rgba(16, 33, 24, 0.14);
+  --border: rgba(17, 24, 20, 0.065);
+  --border-strong: rgba(17, 24, 20, 0.12);
 
-  --shadow-sm: 0 2px 8px rgba(16, 33, 24, 0.04);
-  --shadow-md: 0 8px 24px rgba(16, 33, 24, 0.07);
-  --shadow-lg: 0 18px 44px rgba(16, 33, 24, 0.12);
+  --shadow-sm: 0 1px 2px rgba(17, 24, 20, 0.03);
+  --shadow-md: 0 4px 16px rgba(17, 24, 20, 0.05);
+  --shadow-lg: 0 14px 36px rgba(17, 24, 20, 0.1);
 
-  --radius-sm: 12px;
-  --radius-md: 18px;
-  --radius-lg: 24px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -56,50 +56,50 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #0b110e;
-  --bg-card: #131c17;
-  --bg-subtle: #1b2720;
-  --bg-mint: rgba(34, 197, 94, 0.14);
-  --bg-mint-strong: rgba(34, 197, 94, 0.24);
+  --bg-canvas: #0a0c0b;
+  --bg-card: #121514;
+  --bg-subtle: #1a1f1d;
+  --bg-mint: rgba(34, 197, 94, 0.12);
+  --bg-mint-strong: rgba(34, 197, 94, 0.2);
 
-  --ink-primary: #eff7f2;
-  --ink-secondary: #a4b8ad;
-  --ink-muted: #768c80;
+  --ink-primary: #f1f5f2;
+  --ink-secondary: #98a69f;
+  --ink-muted: #66736c;
 
   --brand: #22c55e;
   --brand-bright: #4ade80;
   --brand-deep: #4ade80;
   --brand-btn-start: #22c55e;
-  --brand-btn-end: #16a34a;
-  --brand-glow: rgba(34, 197, 94, 0.28);
+  --brand-btn-end: #1ba94f;
+  --brand-glow: rgba(34, 197, 94, 0.16);
 
-  --macro-carbs: #fbbf24;
-  --macro-carbs-bg: rgba(245, 158, 11, 0.16);
+  --macro-carbs: #f5b935;
+  --macro-carbs-bg: rgba(245, 185, 53, 0.12);
   --macro-protein: #38bdf8;
-  --macro-protein-bg: rgba(14, 165, 233, 0.16);
+  --macro-protein-bg: rgba(56, 189, 248, 0.12);
   --macro-fat: #fb7185;
-  --macro-fat-bg: rgba(244, 63, 94, 0.16);
+  --macro-fat-bg: rgba(251, 113, 133, 0.12);
   --water: #22d3ee;
-  --water-bg: rgba(6, 182, 212, 0.16);
+  --water-bg: rgba(34, 211, 238, 0.12);
 
   --danger: #f87171;
-  --danger-bg: rgba(239, 68, 68, 0.18);
+  --danger-bg: rgba(239, 68, 68, 0.14);
   --warn: #fbbf24;
-  --warn-bg: rgba(245, 158, 11, 0.16);
+  --warn-bg: rgba(245, 158, 11, 0.12);
 
-  --banner-warn-bg: rgba(245, 158, 11, 0.16);
+  --banner-warn-bg: rgba(245, 158, 11, 0.12);
   --banner-warn-fg: #fde68a;
   --link-accent: #60a5fa;
-  --chart-empty: #223129;
+  --chart-empty: #1e2522;
   --garmin-accent: #fb923c;
-  --garmin-bg: rgba(249, 115, 22, 0.16);
+  --garmin-bg: rgba(249, 115, 22, 0.12);
 
-  --border: rgba(226, 245, 234, 0.09);
-  --border-strong: rgba(226, 245, 234, 0.17);
+  --border: rgba(255, 255, 255, 0.065);
+  --border-strong: rgba(255, 255, 255, 0.12);
 
-  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.32);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
+  --shadow-sm: none;
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.5);
 }
 
 *,
@@ -2078,6 +2078,375 @@ img {
 .garmin-nav-dot.expired {
   background: #ef4444;
 }
+
+/* ================= MINIMALIST CALM REDESIGN ================= */
+.diary-minimal {
+  gap: 14px;
+}
+
+.mobile-topbar {
+  margin-bottom: 6px;
+}
+
+.mobile-brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.mobile-brand-name {
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.theme-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
+}
+
+.date-strip-minimal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+
+.date-strip-minimal .date-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+}
+
+.date-strip-minimal .date-arrow-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.date-strip-minimal .date-current-label {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.date-strip-minimal .week-day-btn {
+  padding: 6px 2px;
+  border-radius: 12px;
+  gap: 2px;
+}
+
+.date-strip-minimal .week-day-btn.selected {
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+
+[data-theme='dark'] .date-strip-minimal .week-day-btn.selected {
+  background: var(--bg-subtle);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.date-strip-minimal .week-day-btn.selected .week-day-num {
+  color: var(--brand);
+}
+
+.date-strip-minimal .week-day-btn.selected .week-day-dot {
+  background: var(--brand);
+}
+
+.minimal-today-chip {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--brand);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.minimal-nudge-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.minimal-nudge-bar:hover {
+  border-color: var(--brand);
+  color: var(--ink-primary);
+}
+
+.hero-summary-card {
+  padding: 20px 16px 18px;
+  background: var(--bg-card);
+  background-image: none;
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme='dark'] .hero-summary-card {
+  background: var(--bg-card);
+  background-image: none;
+}
+
+.ring-track {
+  stroke: var(--bg-subtle);
+  stroke-width: 9;
+}
+
+.ring-progress {
+  stroke-width: 9;
+}
+
+.ring-big-num {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.ring-caption {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.ring-sub-unit {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.hero-side-val {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.hero-side-lbl {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.macros-row {
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+
+.macro-col {
+  gap: 5px;
+}
+
+.macro-name {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.macro-track {
+  height: 5px;
+}
+
+.macro-nums {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* Unified Minimalist Meals List */
+.meals-group-card {
+  padding: 4px 16px;
+  overflow: hidden;
+}
+
+.meal-group-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.meal-group-row:last-child {
+  border-bottom: none;
+}
+
+.meal-icon-minimal {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.meal-icon-minimal.garmin {
+  background: var(--garmin-bg);
+  color: var(--garmin-accent);
+}
+
+.meal-icon-minimal.water {
+  background: var(--water-bg);
+  color: var(--water);
+}
+
+.meals-group-card .meal-name,
+.compact-widget-card .meal-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.meals-group-card .meal-meta,
+.compact-widget-card .meal-meta {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 1px;
+}
+
+.meal-cam-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.meal-cam-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--ink-primary);
+}
+
+.meal-add-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.meal-add-btn:hover {
+  background: var(--brand);
+  color: #fff;
+  transform: none;
+}
+
+.meal-add-btn.water:hover {
+  background: var(--water);
+  color: #fff;
+}
+
+.meal-items-minimal {
+  margin-top: 10px;
+  padding-top: 8px;
+  padding-left: 46px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meal-entry-minimal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.meal-entry-minimal .meal-entry-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.meal-entry-minimal .meal-entry-sub {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  margin-top: 1px;
+}
+
+.meal-entry-minimal .meal-entry-kcal {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.meal-entry-minimal .icon-delete-btn {
+  width: 26px;
+  height: 26px;
+  opacity: 0.55;
+}
+
+.meal-entry-minimal .icon-delete-btn:hover {
+  opacity: 1;
+}
+
+.compact-widget-card {
+  padding: 14px 16px;
+}
+
+.water-slim-track {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.water-slim-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--water);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Calmer Mobile Bottom Nav */
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid var(--border);
+}
+
+[data-theme='dark'] .mobile-bottom-nav {
+  background: rgba(10, 12, 11, 0.9);
+  border-top: 1px solid var(--border);
+}
+
+.bottom-scan-fab {
+  width: 48px;
+  height: 48px;
+  margin-top: -12px;
+  background: var(--brand);
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.25);
+  border: 3px solid var(--bg-canvas);
+}
+
+.btn-primary {
+  background: var(--brand);
+  box-shadow: none;
+}
+
+.btn-primary:hover {
+  box-shadow: none;
+  filter: brightness(1.06);
+}
+
 
 
 

@@ -10,15 +10,11 @@ import {
   Sun,
   Moon,
   Apple,
-  Sparkles,
-  SlidersHorizontal,
   Minus,
   Flame,
-  Watch,
   RefreshCw,
-  Footprints,
-  Heart,
   Clock,
+  Watch,
 } from 'lucide-react';
 import {
   MEAL_TYPES,
@@ -31,10 +27,10 @@ import {
 import { getDayBurnedCalories, getGarminKeyExpiryInfo } from '../utils/garminSync.js';
 
 function MealIcon({ type }) {
-  if (type === 'sunrise') return <Sunrise size={20} />;
-  if (type === 'sun') return <Sun size={20} />;
-  if (type === 'moon') return <Moon size={20} />;
-  return <Apple size={20} />;
+  if (type === 'sunrise') return <Sunrise size={17} strokeWidth={1.8} />;
+  if (type === 'sun') return <Sun size={17} strokeWidth={1.8} />;
+  if (type === 'moon') return <Moon size={17} strokeWidth={1.8} />;
+  return <Apple size={17} strokeWidth={1.8} />;
 }
 
 export default function DiaryView({
@@ -75,12 +71,11 @@ export default function DiaryView({
   const isOver = remaining < 0;
   const pct = Math.min(1, effectiveLimit > 0 ? eaten / effectiveLimit : 0);
 
-  const radius = 70;
+  const radius = 72;
   const circumference = 2 * Math.PI * radius;
   const strokeOffset = circumference * (1 - pct);
-  const ringColor = isOver ? '#dc2626' : pct > 0.9 ? '#f59e0b' : '#22c55e';
+  const ringColor = isOver ? '#ef4444' : pct > 0.92 ? '#f59e0b' : '#22c55e';
 
-  // Build 7-day strip centered around today / selected date
   const todayKey = formatDateKey(new Date());
   const weekDates = [];
   for (let i = -5; i <= 1; i += 1) {
@@ -93,8 +88,8 @@ export default function DiaryView({
     }
   }
 
-  const filledGlasses = Math.round((dayData.waterMl || 0) / 250);
-  const totalGlasses = Math.max(plan.waterGlasses, filledGlasses);
+  const waterMl = dayData.waterMl || 0;
+  const waterPct = Math.min(100, Math.round((waterMl / plan.waterMl) * 100));
   const workouts = dayData.workouts || [];
 
   const macros = [
@@ -122,43 +117,8 @@ export default function DiaryView({
   ];
 
   return (
-    <div className="stack">
-      <div className="page-title-row">
-        <div>
-          <h1 className="page-h1">Щоденник харчування</h1>
-          <p className="page-subtitle tabular">
-            Ціль: <strong>{plan.goalObj.shortLabel}</strong> · Ліміт:{' '}
-            <strong>{effectiveLimit} ккал</strong>
-            {addBurned && burned > 0 && (
-              <span style={{ color: 'var(--garmin-accent)', fontWeight: 700 }}>
-                {' '}
-                ({baseLimit} + {burned} 🔥)
-              </span>
-            )}
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            id="diary-garmin-btn"
-            type="button"
-            className="icon-pill-btn"
-            onClick={onOpenGarmin}
-          >
-            <Watch size={15} color="var(--garmin-accent)" />
-            Garmin Connect
-          </button>
-          <button
-            id="diary-edit-goal-btn"
-            type="button"
-            className="icon-pill-btn"
-            onClick={onGoProfile}
-          >
-            <SlidersHorizontal size={15} />
-            Норма
-          </button>
-        </div>
-      </div>
-
+    <div className="stack diary-minimal">
+      {/* Garmin API key expiry reminder (only shown <= 14 days before expiration) */}
       {keyExpiry?.shouldRemind && (
         <div
           id="garmin-expiry-reminder-banner"
@@ -166,20 +126,16 @@ export default function DiaryView({
           role="alert"
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: '0.84rem', lineHeight: 1.4 }}>
+            <Clock size={17} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: '0.82rem', lineHeight: 1.4 }}>
               <strong>
                 {keyExpiry.daysLeft < 0
-                  ? 'Термін дії ключа Garmin Connect закінчився'
+                  ? 'Ключ Garmin Connect закінчився'
                   : keyExpiry.daysLeft === 0
-                  ? 'Ключ Garmin Connect закінчується сьогодні!'
-                  : `Ключ Garmin Connect закінчується через ${keyExpiry.daysLeft} дн.`}
+                  ? 'Ключ Garmin закінчується сьогодні'
+                  : `Ключ Garmin закінчується через ${keyExpiry.daysLeft} дн.`}
               </strong>
-              <div>
-                {keyExpiry.daysLeft <= 0
-                  ? `Діяв до ${keyExpiry.formattedExpiresAt}. Створіть новий безкоштовний ключ у Garmin Connect, щоб калорії знову підтягувались.`
-                  : `Діє до ${keyExpiry.formattedExpiresAt}. Оновіть безкоштовний API-ключ заздалегідь, щоб синхронізація не зупинилась.`}
-              </div>
+              <div>Діє до {keyExpiry.formattedExpiresAt}.</div>
             </div>
           </div>
           <button
@@ -189,36 +145,29 @@ export default function DiaryView({
             style={{ flexShrink: 0 }}
             onClick={onOpenGarmin}
           >
-            Оновити ключ
+            Оновити
           </button>
         </div>
       )}
 
+      {/* Subtle 1-line setup nudge if profile hasn't been customized yet */}
       {!profile.onboardingDone && (
-        <div className="onboarding-banner">
-          <div className="onboarding-banner-text">
-            <h3>Розрахуйте вашу точну денну норму калорій</h3>
-            <p>
-              Вкажіть свій зріст, вагу, вік і рівень активності — додаток автоматично
-              вирахує ваш ліміт ккал, БЖВ та норму води.
-            </p>
-          </div>
-          <button
-            id="onboarding-calc-btn"
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onGoProfile}
-          >
-            Розрахувати норму
-          </button>
-        </div>
+        <button
+          id="onboarding-calc-btn"
+          type="button"
+          className="minimal-nudge-bar"
+          onClick={onGoProfile}
+        >
+          <span>Налаштувати норму за зростом, вагою та віком</span>
+          <ChevronRight size={16} />
+        </button>
       )}
 
       <div className="diary-grid">
-        {/* LEFT COLUMN: Date Strip + Hero Ring + Meals + Garmin Activity */}
+        {/* MAIN COLUMN */}
         <div className="stack">
-          {/* Date Strip */}
-          <section className="card date-strip-card" aria-label="Вибір дати">
+          {/* Clean Borderless Date Strip */}
+          <section className="date-strip-minimal" aria-label="Вибір дати">
             <div className="date-nav-row">
               <button
                 id="prev-day-btn"
@@ -227,7 +176,7 @@ export default function DiaryView({
                 aria-label="Попередній день"
                 onClick={() => onSelectDate(shiftDateKey(selectedDate, -1))}
               >
-                <ChevronLeft size={18} />
+                <ChevronLeft size={16} />
               </button>
 
               <div className="date-current-label">
@@ -235,7 +184,7 @@ export default function DiaryView({
                 {selectedDate !== todayKey && (
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="minimal-today-chip"
                     onClick={() => onSelectDate(todayKey)}
                   >
                     Сьогодні
@@ -250,7 +199,7 @@ export default function DiaryView({
                 aria-label="Наступний день"
                 onClick={() => onSelectDate(shiftDateKey(selectedDate, 1))}
               >
-                <ChevronRight size={18} />
+                <ChevronRight size={16} />
               </button>
             </div>
 
@@ -260,7 +209,8 @@ export default function DiaryView({
                 const hasEntries =
                   dayObj &&
                   (MEAL_TYPES.some((m) => (dayObj.meals?.[m.id] || []).length > 0) ||
-                    (dayObj.workouts || []).length > 0);
+                    (dayObj.workouts || []).length > 0 ||
+                    (dayObj.garminActiveCalories || 0) > 0);
                 const dayNum = Number(dk.split('-')[2]);
                 return (
                   <button
@@ -278,7 +228,7 @@ export default function DiaryView({
             </div>
           </section>
 
-          {/* Yazio Hero Calorie Summary (Eaten | Remaining Ring | Burned Garmin) */}
+          {/* Minimalist Hero Calorie Ring + Slim Macros */}
           <section className="card hero-summary-card" aria-label="Підсумок калорій">
             <div className="hero-ring-row">
               <div className="hero-side-stat">
@@ -306,7 +256,7 @@ export default function DiaryView({
                   <span className="ring-caption">
                     {isOver ? 'Перевищено' : 'Залишилось'}
                   </span>
-                  <span className="ring-sub-unit tabular">з {effectiveLimit} ккал</span>
+                  <span className="ring-sub-unit tabular">з {effectiveLimit}</span>
                 </div>
               </div>
 
@@ -315,34 +265,24 @@ export default function DiaryView({
                 type="button"
                 className="hero-side-stat hero-burned-btn"
                 onClick={onOpenGarmin}
-                title="Додати або синхронізувати спалені калорії з Garmin Connect"
+                title="Garmin Connect · спалені калорії"
               >
-                <span className="hero-side-val tabular" style={{ color: burned > 0 ? 'var(--garmin-accent)' : 'var(--ink-primary)' }}>
+                <span
+                  className="hero-side-val tabular"
+                  style={{ color: burned > 0 ? 'var(--garmin-accent)' : 'var(--ink-primary)' }}
+                >
                   {burned > 0 ? `+${burned}` : '0'}
                 </span>
-                <span className="hero-side-lbl" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-                  <Flame size={12} color="var(--garmin-accent)" /> Спалено
-                </span>
+                <span className="hero-side-lbl">Спалено</span>
               </button>
             </div>
-
-            {addBurned && burned > 0 && (
-              <div className="burned-bonus-strip tabular">
-                <Flame size={14} />
-                <span>
-                  Денний ліміт збільшено на <strong>+{burned} ккал</strong> завдяки активності ({baseLimit} + {burned} = <strong>{effectiveLimit} ккал</strong>)
-                </span>
-              </div>
-            )}
 
             <div className="macros-row">
               {macros.map((m) => {
                 const fillPct = Math.min(100, m.target > 0 ? (m.val / m.target) * 100 : 0);
                 return (
                   <div key={m.key} className="macro-col">
-                    <div className="macro-head">
-                      <span className="macro-name">{m.label}</span>
-                    </div>
+                    <span className="macro-name">{m.label}</span>
                     <div className="macro-track">
                       <div
                         className="macro-fill"
@@ -358,26 +298,112 @@ export default function DiaryView({
             </div>
           </section>
 
-          {/* Garmin Connect & Activity Card */}
-          <section className="card meal-card garmin-activity-card" aria-label="Активність Garmin">
+          {/* Unified Minimalist Meals List */}
+          <section className="card meals-group-card" aria-label="Прийоми їжі">
+            {MEAL_TYPES.map((meal) => {
+              const items = dayData.meals[meal.id] || [];
+              const mealSum = sumEntries(items);
+              const recommended = Math.round(effectiveLimit * meal.share);
+
+              return (
+                <div key={meal.id} className="meal-group-row">
+                  <div className="meal-card-header">
+                    <div className="meal-title-wrap">
+                      <div className="meal-icon-minimal">
+                        <MealIcon type={meal.icon} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <h2 className="meal-name">{meal.label}</h2>
+                        <div className="meal-meta tabular">
+                          {Math.round(mealSum.calories)} / {recommended} ккал
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="meal-actions">
+                      <button
+                        id={`scan-${meal.id}-btn`}
+                        type="button"
+                        className="meal-cam-btn"
+                        title={`Сфотографувати ${meal.label.toLowerCase()}`}
+                        aria-label={`ШІ-скан для ${meal.label}`}
+                        onClick={() => onOpenScanner(meal.id)}
+                      >
+                        <Camera size={15} />
+                      </button>
+                      <button
+                        id={`add-${meal.id}-btn`}
+                        type="button"
+                        className="meal-add-btn"
+                        title={`Додати у ${meal.label.toLowerCase()}`}
+                        aria-label={`Додати страву у ${meal.label}`}
+                        onClick={() => onOpenAddFood(meal.id)}
+                      >
+                        <Plus size={17} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {items.length > 0 && (
+                    <div className="meal-items-minimal">
+                      {items.map((entry) => (
+                        <div key={entry.id} className="meal-entry-minimal">
+                          <div className="meal-entry-info">
+                            <div className="meal-entry-title">
+                              <span>{entry.name}</span>
+                            </div>
+                            <div className="meal-entry-sub tabular">
+                              {entry.grams} г · Б {Math.round(entry.protein)} · Ж{' '}
+                              {Math.round(entry.fat)} · В {Math.round(entry.carbs)}
+                            </div>
+                          </div>
+
+                          <div className="meal-entry-right">
+                            <span className="meal-entry-kcal tabular">
+                              {Math.round(entry.calories)}
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-delete-btn"
+                              aria-label={`Видалити ${entry.name}`}
+                              onClick={() => onDeleteEntry(meal.id, entry.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </div>
+
+        {/* SECONDARY COLUMN (compact on mobile, right sidebar on desktop) */}
+        <aside className="stack">
+          {/* Compact Garmin Activity Card */}
+          <section className="card compact-widget-card" aria-label="Активність Garmin">
             <div className="meal-card-header">
               <div className="meal-title-wrap">
-                <div className="meal-icon-box garmin">
-                  <Flame size={20} />
+                <div className="meal-icon-minimal garmin">
+                  <Flame size={17} strokeWidth={1.9} />
                 </div>
-                <div>
-                  <h2 className="meal-name">Активність · Garmin Connect</h2>
+                <div style={{ minWidth: 0 }}>
+                  <h2 className="meal-name">Активність · Garmin</h2>
                   <div className="meal-meta tabular">
                     {burned > 0 ? (
                       <>
-                        <strong style={{ color: 'var(--garmin-accent)' }}>+{burned} ккал</strong>{' '}
-                        {addBurned ? 'додано до ліміту' : 'спалено'}
+                        <span style={{ color: 'var(--garmin-accent)', fontWeight: 700 }}>
+                          +{burned} ккал
+                        </span>
+                        {dayData.garminSteps > 0 && (
+                          <span> · {dayData.garminSteps.toLocaleString('uk-UA')} кроків</span>
+                        )}
                       </>
                     ) : (
-                      <span>Синхронізуйте тренування, щоб додати ккал до ліміту</span>
-                    )}
-                    {dayData.garminSteps > 0 && (
-                      <span> · 👟 {dayData.garminSteps.toLocaleString('uk-UA')} кроків</span>
+                      <span>Немає активності за цей день</span>
                     )}
                   </div>
                 </div>
@@ -389,94 +415,74 @@ export default function DiaryView({
                     id="quick-garmin-sync-btn"
                     type="button"
                     className="meal-cam-btn"
-                    title="Оновити дані з Garmin Connect"
+                    title="Оновити дані з Garmin"
                     aria-label="Синхронізувати Garmin"
                     disabled={garminSyncing}
                     onClick={onQuickGarminSync}
                   >
-                    <RefreshCw size={16} className={garminSyncing ? 'spin' : ''} />
+                    <RefreshCw size={14} className={garminSyncing ? 'spin' : ''} />
                   </button>
                 )}
                 <button
                   id="add-workout-garmin-btn"
                   type="button"
                   className="meal-add-btn"
-                  title="Garmin Connect / Додати тренування"
+                  title="Налаштування Garmin / додати тренування"
                   aria-label="Відкрити Garmin Connect"
                   onClick={onOpenGarmin}
                 >
-                  <Plus size={19} />
+                  <Plus size={17} />
                 </button>
               </div>
             </div>
 
-            {(workouts.length > 0 || (dayData.garminActiveCalories || 0) > 0) && (
-              <div className="meal-items-list">
-                {(dayData.garminActiveCalories || 0) > 0 && (
-                  <div className="meal-entry-row">
-                    <div className="meal-entry-left">
-                      <div className="workout-thumb-badge">
-                        <Footprints size={17} />
-                      </div>
-                      <div className="meal-entry-info">
-                        <div className="meal-entry-title">
-                          <span>Активна енергія дня</span>
-                          <span className="garmin-mini-badge">Garmin</span>
-                        </div>
-                        <div className="meal-entry-sub tabular">
-                          {dayData.garminSteps > 0
-                            ? `${dayData.garminSteps.toLocaleString('uk-UA')} кроків`
-                            : 'Уся активність із годинника Garmin'}
-                          {calorieMode === 'workouts' && ' · не додається в режимі «Тільки тренування»'}
-                        </div>
-                      </div>
+            {calorieMode === 'workouts' && (dayData.garminActiveCalories || 0) > 0 && onUpdateProfileFlags && (
+              <div className="meal-items-minimal">
+                <div className="meal-entry-minimal">
+                  <div className="meal-entry-info">
+                    <div className="meal-entry-title">
+                      <span>Денна активність Garmin</span>
                     </div>
-
-                    <div className="meal-entry-right">
-                      {calorieMode === 'workouts' && onUpdateProfileFlags ? (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
-                          onClick={() =>
-                            onUpdateProfileFlags({
-                              garminCalorieMode: 'all_active',
-                              garminModeManual: true,
-                            })
-                          }
-                        >
-                          +{Math.round(dayData.garminActiveCalories)} до ліміту
-                        </button>
-                      ) : (
-                        <span
-                          className="meal-entry-kcal tabular"
-                          style={{ color: 'var(--garmin-accent)' }}
-                        >
-                          +{Math.round(dayData.garminActiveCalories)} ккал
-                        </span>
-                      )}
+                    <div className="meal-entry-sub tabular">
+                      {Math.round(dayData.garminActiveCalories)} ккал (не в ліміті)
                     </div>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    className="minimal-today-chip"
+                    onClick={() =>
+                      onUpdateProfileFlags({
+                        garminCalorieMode: 'all_active',
+                        garminModeManual: true,
+                      })
+                    }
+                  >
+                    Додати
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {workouts.length > 0 && (
+              <div className="meal-items-minimal">
                 {workouts.map((w) => (
-                  <div key={w.id} className="meal-entry-row">
-                    <div className="meal-entry-left">
-                      <div className="workout-thumb-badge">
-                        <Watch size={17} />
+                  <div key={w.id} className="meal-entry-minimal">
+                    <div className="meal-entry-info">
+                      <div className="meal-entry-title">
+                        <Watch size={13} color="var(--garmin-accent)" style={{ flexShrink: 0 }} />
+                        <span>{w.name}</span>
                       </div>
-                      <div className="meal-entry-info">
-                        <div className="meal-entry-title">
-                          <span>{w.name}</span>
-                          {w.source !== 'manual' && (
-                            <span className="garmin-mini-badge">Garmin</span>
-                          )}
-                        </div>
+                      {(w.minutes > 0 || w.distanceKm > 0 || w.avgHr > 0) && (
                         <div className="meal-entry-sub tabular">
-                          {w.minutes > 0 && `${w.minutes} хв`}
-                          {w.distanceKm > 0 && ` · ${w.distanceKm} км`}
-                          {w.avgHr > 0 && ` · ♥ ${w.avgHr} уд/хв`}
+                          {[
+                            w.minutes > 0 ? `${w.minutes} хв` : '',
+                            w.distanceKm > 0 ? `${w.distanceKm} км` : '',
+                            w.avgHr > 0 ? `${w.avgHr} уд/хв` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     <div className="meal-entry-right">
@@ -484,7 +490,7 @@ export default function DiaryView({
                         className="meal-entry-kcal tabular"
                         style={{ color: 'var(--garmin-accent)' }}
                       >
-                        +{Math.round(w.calories)} ккал
+                        +{Math.round(w.calories)}
                       </span>
                       <button
                         type="button"
@@ -492,7 +498,7 @@ export default function DiaryView({
                         aria-label={`Видалити тренування ${w.name}`}
                         onClick={() => onDeleteWorkout(w.id)}
                       >
-                        <Trash2 size={15} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -501,224 +507,45 @@ export default function DiaryView({
             )}
           </section>
 
-          {/* Meal Sections */}
-          {MEAL_TYPES.map((meal) => {
-            const items = dayData.meals[meal.id] || [];
-            const mealSum = sumEntries(items);
-            const recommended = Math.round(effectiveLimit * meal.share);
-
-            return (
-              <section key={meal.id} className="card meal-card">
-                <div className="meal-card-header">
-                  <div className="meal-title-wrap">
-                    <div className={`meal-icon-box ${meal.id}`}>
-                      <MealIcon type={meal.icon} />
-                    </div>
-                    <div>
-                      <h2 className="meal-name">{meal.label}</h2>
-                      <div className="meal-meta tabular">
-                        <strong>{Math.round(mealSum.calories)}</strong> / ~{recommended} ккал
-                        {items.length > 0 && (
-                          <span>
-                            {' '}
-                            · Б {Math.round(mealSum.protein)} · Ж {Math.round(mealSum.fat)} · В{' '}
-                            {Math.round(mealSum.carbs)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="meal-actions">
-                    <button
-                      id={`scan-${meal.id}-btn`}
-                      type="button"
-                      className="meal-cam-btn"
-                      title={`Сфотографувати ${meal.label.toLowerCase()}`}
-                      aria-label={`ШІ-скан для ${meal.label}`}
-                      onClick={() => onOpenScanner(meal.id)}
-                    >
-                      <Camera size={17} />
-                    </button>
-                    <button
-                      id={`add-${meal.id}-btn`}
-                      type="button"
-                      className="meal-add-btn"
-                      title={`Додати страву у ${meal.label.toLowerCase()}`}
-                      aria-label={`Додати страву у ${meal.label}`}
-                      onClick={() => onOpenAddFood(meal.id)}
-                    >
-                      <Plus size={19} />
-                    </button>
-                  </div>
-                </div>
-
-                {items.length > 0 && (
-                  <div className="meal-items-list">
-                    {items.map((entry) => (
-                      <div key={entry.id} className="meal-entry-row">
-                        <div className="meal-entry-left">
-                          {entry.image && (
-                            <img
-                              src={entry.image}
-                              alt={entry.name}
-                              className="meal-entry-thumb"
-                            />
-                          )}
-                          <div className="meal-entry-info">
-                            <div className="meal-entry-title">
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {entry.name}
-                              </span>
-                              {entry.source === 'ai' && (
-                                <span className="ai-mini-badge">ШІ</span>
-                              )}
-                            </div>
-                            <div className="meal-entry-sub tabular">
-                              {entry.grams} г · Б {Math.round(entry.protein)}г · Ж{' '}
-                              {Math.round(entry.fat)}г · В {Math.round(entry.carbs)}г
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="meal-entry-right">
-                          <span className="meal-entry-kcal tabular">
-                            {Math.round(entry.calories)} ккал
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-delete-btn"
-                            aria-label={`Видалити ${entry.name}`}
-                            onClick={() => onDeleteEntry(meal.id, entry.id)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        {/* RIGHT COLUMN: Quick AI Card + Water Tracker + Daily Plan Summary */}
-        <aside className="stack">
-          <div className="card quick-ai-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Sparkles size={18} color="#4ade80" />
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#86efac', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                ШІ-розпізнавання їжі
-              </span>
-            </div>
-            <h3>Сфотографуй страву — отримай калорії та БЖВ</h3>
-            <p>
-              Наведи камеру або завантаж фото тарілки: ШІ визначить страву, інгредієнти,
-              орієнтовну вагу порції та калорійність за секунди.
-            </p>
-            <button
-              id="quick-ai-scan-btn"
-              type="button"
-              className="btn btn-white"
-              style={{ width: '100%' }}
-              onClick={() => onOpenScanner('lunch')}
-            >
-              <Camera size={18} />
-              Відкрити ШІ-сканер фото
-            </button>
-          </div>
-
-          {/* Water Tracker */}
-          <section className="card water-card" aria-label="Трекер води">
-            <div className="water-head">
-              <div className="water-title-row">
-                <div className="water-icon">
-                  <Droplets size={20} />
+          {/* Ultra-clean Compact Water Tracker */}
+          <section className="card compact-widget-card" aria-label="Трекер води">
+            <div className="meal-card-header">
+              <div className="meal-title-wrap">
+                <div className="meal-icon-minimal water">
+                  <Droplets size={17} strokeWidth={1.8} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1rem', fontWeight: 800 }}>
-                    Водний баланс
-                  </h3>
+                  <h2 className="meal-name">Вода</h2>
                   <div className="meal-meta tabular">
-                    <strong>{((dayData.waterMl || 0) / 1000).toFixed(2)} л</strong> /{' '}
-                    {(plan.waterMl / 1000).toFixed(2)} л
+                    {(waterMl / 1000).toFixed(2)} / {(plan.waterMl / 1000).toFixed(2)} л
                   </div>
                 </div>
               </div>
-              <span
-                className="tabular"
-                style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--water)' }}
-              >
-                {Math.min(100, Math.round(((dayData.waterMl || 0) / plan.waterMl) * 100))}%
-              </span>
+
+              <div className="meal-actions">
+                <button
+                  id="water-minus-btn"
+                  type="button"
+                  className="meal-cam-btn"
+                  aria-label="Мінус 250 мл"
+                  onClick={() => onChangeWater(Math.max(0, waterMl - 250))}
+                >
+                  <Minus size={15} />
+                </button>
+                <button
+                  id="water-plus-btn"
+                  type="button"
+                  className="meal-add-btn water"
+                  aria-label="Плюс 250 мл"
+                  onClick={() => onChangeWater(waterMl + 250)}
+                >
+                  <Plus size={17} />
+                </button>
+              </div>
             </div>
 
-            <div className="water-glasses-grid">
-              {Array.from({ length: totalGlasses }).map((_, idx) => {
-                const isFilled = idx < filledGlasses;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    className={`water-glass-btn ${isFilled ? 'filled' : ''}`}
-                    title={`${(idx + 1) * 250} мл`}
-                    aria-label={`Склянка ${idx + 1}`}
-                    onClick={() => {
-                      const nextGlasses = isFilled && idx === filledGlasses - 1 ? idx : idx + 1;
-                      onChangeWater(nextGlasses * 250);
-                    }}
-                  >
-                    <span className="water-glass-fill" />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="water-controls">
-              <button
-                id="water-minus-btn"
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ flex: 1 }}
-                onClick={() => onChangeWater(Math.max(0, (dayData.waterMl || 0) - 250))}
-              >
-                <Minus size={15} /> 250 мл
-              </button>
-              <button
-                id="water-plus-btn"
-                type="button"
-                className="btn btn-primary btn-sm"
-                style={{ flex: 1 }}
-                onClick={() => onChangeWater((dayData.waterMl || 0) + 250)}
-              >
-                <Plus size={15} /> 250 мл
-              </button>
-            </div>
-          </section>
-
-          {/* Compact Daily Plan Card */}
-          <section className="card" style={{ padding: '18px 20px' }}>
-            <h3 style={{ margin: '0 0 10px', fontFamily: 'var(--font-display)', fontSize: '0.98rem', fontWeight: 800 }}>
-              Твої параметри норми
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div className="macro-box">
-                <div className="macro-box-val tabular">{plan.bmr}</div>
-                <div className="macro-box-lbl">Базовий обмін (BMR)</div>
-              </div>
-              <div className="macro-box">
-                <div className="macro-box-val tabular">{plan.tdee}</div>
-                <div className="macro-box-lbl">Витрата/день (TDEE)</div>
-              </div>
-              <div className="macro-box">
-                <div className="macro-box-val tabular">{plan.bmi}</div>
-                <div className="macro-box-lbl">ІМТ ({plan.bmiCategory})</div>
-              </div>
-              <div className="macro-box">
-                <div className="macro-box-val tabular">{profile.weight} кг</div>
-                <div className="macro-box-lbl">Ціль: {profile.targetWeight} кг</div>
-              </div>
+            <div className="water-slim-track" style={{ marginTop: 12 }}>
+              <div className="water-slim-fill" style={{ width: `${waterPct}%` }} />
             </div>
           </section>
         </aside>

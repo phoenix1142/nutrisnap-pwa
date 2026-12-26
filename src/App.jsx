@@ -61,7 +61,7 @@ export default function App() {
     saveThemePreference(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#0B110E' : '#F5F7F4');
+      meta.setAttribute('content', theme === 'dark' ? '#0A0C0B' : '#F6F7F6');
     }
   }, [theme]);
 
@@ -607,7 +607,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="app-main">
-        {/* Mobile Top Bar */}
+        {/* Minimal Mobile Top Bar */}
         <header className="mobile-topbar">
           <div className="mobile-brand">
             <div className="mobile-brand-icon">
@@ -615,26 +615,16 @@ export default function App() {
             </div>
             <span className="mobile-brand-name">NutriSnap</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              id="theme-toggle-mobile"
-              type="button"
-              className="theme-toggle-btn"
-              aria-label={theme === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
-              title={theme === 'dark' ? 'Світла тема' : 'Темна тема'}
-              onClick={toggleTheme}
-            >
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-            <button
-              type="button"
-              className="icon-pill-btn"
-              onClick={() => setActiveTab('profile')}
-            >
-              <SlidersHorizontal size={14} />
-              <span className="tabular">{effectiveDailyLimit} ккал</span>
-            </button>
-          </div>
+          <button
+            id="theme-toggle-mobile"
+            type="button"
+            className="theme-toggle-btn"
+            aria-label={theme === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
+            title={theme === 'dark' ? 'Світла тема' : 'Темна тема'}
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         </header>
 
         {activeTab === 'diary' && (
