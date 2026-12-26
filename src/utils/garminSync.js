@@ -397,11 +397,11 @@ export function parseUrlGarminSync(searchString) {
   const params = new URLSearchParams(searchString);
   if (params.get('garmin_sync') !== '1' && !params.has('burned')) return null;
 
-  const parseLocalized = (raw) => {
+  const parseSingleLine = (raw) => {
     if (!raw) return 0;
     const cleaned = String(raw)
       .replace(/\u00A0/g, '')
-      .replace(/\s+/g, '')
+      .replace(/[ \t]+/g, '')
       .replace(/,/g, '.')
       .replace(/[^\d.]/g, '');
     const parts = cleaned.split('.');
@@ -410,6 +410,21 @@ export function parseUrlGarminSync(searchString) {
       return Number(`${parts.join('')}.${dec}`) || 0;
     }
     return Number(cleaned) || 0;
+  };
+
+  const parseLocalized = (raw) => {
+    if (!raw) return 0;
+    const lines = String(raw)
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return 0;
+    // If iOS Shortcuts passes multiple grouped days separated by newlines, use the latest entry
+    const nums = lines.map(parseSingleLine);
+    for (let i = nums.length - 1; i >= 0; i -= 1) {
+      if (nums[i] > 0) return nums[i];
+    }
+    return nums[nums.length - 1] || 0;
   };
 
   const burned = Math.round(parseLocalized(params.get('burned')));
