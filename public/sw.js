@@ -1,16 +1,6 @@
-const CACHE_NAME = 'nutrisnap-v13';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-];
+const CACHE_NAME = 'nutrisnap-v14';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
-  );
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -27,11 +17,11 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
-  // Only intercept top-level document navigations for offline shell fallback.
-  // Regular subresources (images, scripts, styles) use standard browser fetch.
+  // Always bypass HTTP cache on top-level navigation so iOS PWA never loads stale index.html
+  // pointing to deleted hashed JS/CSS bundles after a GitHub Pages deploy.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request.url, { cache: 'no-store' }))
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
