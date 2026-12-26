@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Plus,
   Camera,
   Trash2,
@@ -52,6 +53,16 @@ export default function DiaryView({
   onGoProfile,
   onUpdateProfileFlags,
 }) {
+  const [expandedMeals, setExpandedMeals] = useState({});
+
+  const toggleMeal = (mealId, hasItems) => {
+    if (!hasItems) {
+      onOpenAddFood(mealId);
+      return;
+    }
+    setExpandedMeals((prev) => ({ ...prev, [mealId]: !prev[mealId] }));
+  };
+
   const allEntries = [
     ...(dayData.meals.breakfast || []),
     ...(dayData.meals.lunch || []),
@@ -298,27 +309,43 @@ export default function DiaryView({
             </div>
           </section>
 
-          {/* Unified Minimalist Meals List */}
+          {/* Unified Minimalist Meals List (collapsed by default, expand on tap) */}
           <section className="card meals-group-card" aria-label="Прийоми їжі">
             {MEAL_TYPES.map((meal) => {
               const items = dayData.meals[meal.id] || [];
               const mealSum = sumEntries(items);
               const recommended = Math.round(effectiveLimit * meal.share);
+              const isOpen = Boolean(expandedMeals[meal.id]) && items.length > 0;
 
               return (
                 <div key={meal.id} className="meal-group-row">
                   <div className="meal-card-header">
-                    <div className="meal-title-wrap">
+                    <button
+                      id={`toggle-${meal.id}-btn`}
+                      type="button"
+                      className="meal-toggle-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleMeal(meal.id, items.length > 0)}
+                    >
                       <div className="meal-icon-minimal">
                         <MealIcon type={meal.icon} />
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <h2 className="meal-name">{meal.label}</h2>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <h2 className="meal-name">{meal.label}</h2>
+                          {items.length > 0 && (
+                            <ChevronDown
+                              size={15}
+                              className={`meal-chevron ${isOpen ? 'open' : ''}`}
+                            />
+                          )}
+                        </div>
                         <div className="meal-meta tabular">
                           {Math.round(mealSum.calories)} / {recommended} ккал
+                          {items.length > 0 && ` · ${items.length} поз.`}
                         </div>
                       </div>
-                    </div>
+                    </button>
 
                     <div className="meal-actions">
                       <button
@@ -344,7 +371,7 @@ export default function DiaryView({
                     </div>
                   </div>
 
-                  {items.length > 0 && (
+                  {isOpen && (
                     <div className="meal-items-minimal">
                       {items.map((entry) => (
                         <div key={entry.id} className="meal-entry-minimal">

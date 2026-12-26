@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrisnap-v12';
+const CACHE_NAME = 'nutrisnap-v13';
 const APP_SHELL = [
   './',
   './index.html',

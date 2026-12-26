@@ -2447,6 +2447,31 @@ img {
   filter: brightness(1.06);
 }
 
+.meal-toggle-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+
+.meal-chevron {
+  color: var(--ink-muted);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.meal-chevron.open {
+  transform: rotate(180deg);
+  color: var(--ink-secondary);
+}
+
+
 
 
 
