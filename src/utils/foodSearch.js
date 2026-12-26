@@ -15,6 +15,23 @@ const GEMINI_MODELS = [
  * "шашлик свиной", "птичье молоко", "белая ночь", "милка", "біла ніч цукерка"
  * match seamlessly regardless of spelling or language mix.
  */
+const SEARCH_STOP_WORDS = new Set([
+  'з',
+  'из',
+  'с',
+  'в',
+  'у',
+  'на',
+  'та',
+  'и',
+  'по',
+  'до',
+  'для',
+  'пид',
+  'под',
+  'без',
+]);
+
 export function normalizeSearchText(str) {
   return String(str || '')
     .toLowerCase()
@@ -27,23 +44,43 @@ export function normalizeSearchText(str) {
     .replace(/ё/g, 'е')
     .replace(/ґ/g, 'г')
     .replace(/ъ/g, '')
+    // Common Ukrainian/Russian diminutive & consonant-alternation roots
+    .replace(/горишк\w*/g, 'горих')
+    .replace(/горих\w*/g, 'горих')
+    .replace(/орешк\w*/g, 'горих')
+    .replace(/орех\w*/g, 'горих')
+    .replace(/фундук\w*/g, 'горих фундук')
+    .replace(/шоколадк\w*/g, 'шоколад')
+    .replace(/цукерк\w*/g, 'цукерк')
+    .replace(/цукерок/g, 'цукерк')
+    .replace(/конфет\w*/g, 'цукерк')
+    .replace(/свино\w*/g, 'свин')
+    .replace(/свиняч\w*/g, 'свин')
+    .replace(/свинин\w*/g, 'свин')
+    .replace(/куряч\w*/g, 'курк')
+    .replace(/курин\w*/g, 'курк')
+    .replace(/птич\w*/g, 'пташин')
+    .replace(/пташин\w*/g, 'пташин')
+    .replace(/бел\w*/g, 'бил')
+    .replace(/бил\w*/g, 'бил')
+    .replace(/ноч\w*/g, 'нич')
+    .replace(/нич\w*/g, 'нич')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function searchLocalFoods(foods, query, category = 'all') {
   const normQuery = normalizeSearchText(query);
-  const tokens = normQuery ? normQuery.split(' ').filter((t) => t.length >= 1) : [];
+  const rawTokens = normQuery ? normQuery.split(' ').filter(Boolean) : [];
+  const tokens = rawTokens.filter((t) => t.length >= 2 && !SEARCH_STOP_WORDS.has(t));
+  const effectiveTokens = tokens.length > 0 ? tokens : rawTokens;
 
   const scored = [];
 
   for (const food of foods) {
-    if (category !== 'all' && !normQuery && food.category !== category) continue;
-    // When user types a query, search across ALL categories if category filter is 'all',
-    // or prioritize matching category while still respecting explicit category selection
     if (category !== 'all' && food.category !== category) continue;
 
-    if (tokens.length === 0) {
+    if (effectiveTokens.length === 0) {
       scored.push({ food, score: 1 });
       continue;
     }
@@ -60,23 +97,24 @@ export function searchLocalFoods(foods, query, category = 'all') {
     else if (normName.startsWith(normQuery)) score += 60;
     else if (haystack.includes(normQuery)) score += 45;
 
-    for (const token of tokens) {
+    for (const token of effectiveTokens) {
       if (haystack.includes(token)) {
         matchedTokens += 1;
-        score += normName.includes(token) ? 16 : 12;
+        score += normName.includes(token) ? 18 : 14;
       } else if (token.length >= 4 && haystack.includes(token.slice(0, -1))) {
-        // Basic stem match for Ukrainian/Russian endings (e.g. "цукерка" -> "цукерк", "свиной" -> "свино")
         matchedTokens += 1;
-        score += 9;
+        score += 10;
       } else if (token.length >= 5 && haystack.includes(token.slice(0, -2))) {
         matchedTokens += 1;
-        score += 6;
+        score += 7;
       }
     }
 
-    // Require all tokens (or at least 1 strong token when query has filler like "цукерка")
-    if (matchedTokens === tokens.length || (tokens.length >= 2 && matchedTokens >= tokens.length - 1 && score >= 14)) {
-      scored.push({ food, score });
+    if (
+      matchedTokens === effectiveTokens.length ||
+      (effectiveTokens.length >= 3 && matchedTokens >= effectiveTokens.length - 1 && score >= 24)
+    ) {
+      scored.push({ food, score: score + (matchedTokens === effectiveTokens.length ? 30 : 0) });
     }
   }
 

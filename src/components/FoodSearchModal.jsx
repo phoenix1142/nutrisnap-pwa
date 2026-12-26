@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { X, Search, Plus, Camera, Utensils, Sparkles, Loader2, Barcode } from 'lucide-react';
+import { X, Search, Plus, Minus, Camera, Utensils, Sparkles, Loader2, Barcode } from 'lucide-react';
 import { FOOD_CATEGORIES, FOOD_DATABASE } from '../data/foodDatabase.js';
 import { MEAL_TYPES } from '../utils/nutrition.js';
 import {
@@ -9,7 +9,21 @@ import {
   searchLocalFoods,
 } from '../utils/foodSearch.js';
 
-function buildPortionPresets(food) {
+function getUnitTitle(unitLabel) {
+  const lbl = String(unitLabel || '').trim().toLowerCase();
+  if (lbl.startsWith('кубик')) return 'Кубики';
+  if (lbl.startsWith('цукерк')) return 'Цукерки';
+  if (lbl.startsWith('шматок')) return 'Шматки';
+  if (lbl.startsWith('батончик')) return 'Батончики';
+  if (lbl.startsWith('печив')) return 'Печиво (шт)';
+  if (lbl.startsWith('яйц')) return 'Яйця (шт)';
+  if (lbl.startsWith('котлет')) return 'Котлети';
+  if (lbl.startsWith('скибк')) return 'Скибки';
+  if (lbl.startsWith('порц')) return 'Порції';
+  return 'Штуки / порції';
+}
+
+function buildGramPresets(food) {
   const presets = [];
   const seen = new Set();
   const addPreset = (label, g) => {
@@ -19,30 +33,45 @@ function buildPortionPresets(food) {
     presets.push({ label, grams: rounded });
   };
 
-  if (food?.unitGrams > 0) {
-    const u = food.unitGrams;
-    const lbl = food.unitLabel || '1 шт';
-    if (u <= 60) {
-      addPreset(`1 ${lbl} (${u} г)`, u);
-      addPreset(`2 × (${u * 2} г)`, u * 2);
-      addPreset(`3 × (${u * 3} г)`, u * 3);
-      addPreset('50 г', 50);
-      addPreset('100 г', 100);
-    } else if (u <= 120) {
-      addPreset(`0.5 × (${Math.round(u / 2)} г)`, Math.round(u / 2));
-      addPreset(`1 ${lbl}`, u);
-      addPreset(`2 × (${u * 2} г)`, u * 2);
-      addPreset('100 г', 100);
-    } else {
-      addPreset('100 г', 100);
-      addPreset(`1 ${lbl}`, u);
-      addPreset(`1.5 × (${Math.round(u * 1.5)} г)`, Math.round(u * 1.5));
-      addPreset('250 г', 250);
-    }
+  if (food?.packGrams > 0) {
+    const half = Math.round(food.packGrams / 2);
+    addPreset('25 г', 25);
+    addPreset(`Пів${food.packLabel === 'плитка' ? 'плитки' : 'пачки'} (${half} г)`, half);
+    addPreset(`Ціла ${food.packLabel || 'упаковка'} (${food.packGrams} г)`, food.packGrams);
+    addPreset('100 г', 100);
+    return presets;
+  }
+
+  if (food?.unitGrams > 0 && food.unitGrams <= 40) {
+    addPreset(`${food.unitGrams} г`, food.unitGrams);
+    addPreset('50 г', 50);
+    addPreset('100 г', 100);
+    addPreset('150 г', 150);
     return presets;
   }
 
   [50, 100, 150, 200, 250, 350].forEach((g) => addPreset(`${g} г`, g));
+  return presets;
+}
+
+function buildUnitPresets(food) {
+  if (!food?.unitGrams) return [];
+  const u = food.unitGrams;
+  const presets = [];
+  if (u <= 10) {
+    // e.g. chocolate cubes (6 g)
+    [1, 2, 3, 4, 5, 6].forEach((n) => presets.push({ label: `${n}`, count: n }));
+    if (food.packGrams > 0) {
+      const halfCount = Number((food.packGrams / 2 / u).toFixed(1));
+      const fullCount = Math.round(food.packGrams / u);
+      presets.push({ label: `Півплитки (~${halfCount})`, count: halfCount });
+      presets.push({ label: `Плитка (${fullCount})`, count: fullCount });
+    }
+  } else if (u <= 45) {
+    [1, 2, 3, 4, 5].forEach((n) => presets.push({ label: `${n}`, count: n }));
+  } else {
+    [0.5, 1, 1.5, 2, 3].forEach((n) => presets.push({ label: `${n}`, count: n }));
+  }
   return presets;
 }
 
@@ -59,7 +88,9 @@ export default function FoodSearchModal({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [selectedFood, setSelectedFood] = useState(null);
+  const [inputMode, setInputMode] = useState('grams'); // 'grams' | 'units'
   const [grams, setGrams] = useState(150);
+  const [unitCount, setUnitCount] = useState(1);
 
   // Online AI / Barcode lookup state
   const [onlineResults, setOnlineResults] = useState([]);
@@ -83,7 +114,6 @@ export default function FoodSearchModal({
 
   const filtered = useMemo(() => {
     const primary = searchLocalFoods(combinedFoods, query, category);
-    // If user typed a search term inside a specific category and got 0 matches, search all categories automatically
     if (primary.length === 0 && query.trim() && category !== 'all') {
       return searchLocalFoods(combinedFoods, query, 'all');
     }
@@ -136,15 +166,56 @@ export default function FoodSearchModal({
 
   const handleSelect = (food) => {
     setSelectedFood(food);
-    setGrams(food.defaultGrams || 100);
+    const defaultG = food.defaultGrams || 100;
+    setGrams(defaultG);
+    if (food.unitGrams > 0) {
+      const initialUnits = Math.max(0.5, Number((defaultG / food.unitGrams).toFixed(1)));
+      setUnitCount(initialUnits);
+      setInputMode('units');
+    } else {
+      setUnitCount(1);
+      setInputMode('grams');
+    }
   };
+
+  const handleSwitchMode = (nextMode) => {
+    setInputMode(nextMode);
+    if (!selectedFood?.unitGrams) return;
+    if (nextMode === 'units') {
+      const computed = Math.max(0.5, Number(((Number(grams) || 0) / selectedFood.unitGrams).toFixed(1)));
+      setUnitCount(computed);
+    } else {
+      setGrams(Math.max(1, Math.round((Number(unitCount) || 0) * selectedFood.unitGrams)));
+    }
+  };
+
+  const handleUnitCountChange = (nextVal) => {
+    setUnitCount(nextVal);
+    if (selectedFood?.unitGrams) {
+      const num = Number(nextVal);
+      if (!Number.isNaN(num) && num >= 0) {
+        setGrams(Math.round(num * selectedFood.unitGrams));
+      }
+    }
+  };
+
+  const stepUnits = (delta) => {
+    const current = Number(unitCount) || 0;
+    const step = selectedFood?.unitGrams >= 80 ? 0.5 : 1;
+    const next = Math.max(step, Number((current + delta * step).toFixed(1)));
+    handleUnitCountChange(next);
+  };
+
+  const effectiveGrams =
+    inputMode === 'units' && selectedFood?.unitGrams
+      ? Math.max(0, Math.round((Number(unitCount) || 0) * selectedFood.unitGrams))
+      : Math.max(0, Number(grams) || 0);
 
   const handleConfirmAdd = () => {
     if (!selectedFood) return;
-    const g = Math.max(1, Number(grams) || 100);
+    const g = Math.max(1, Math.round(effectiveGrams) || 100);
     const factor = g / 100;
 
-    // Auto-save online/AI/barcode-found items to local customFoods so next search is instant & offline!
     if (selectedFood.sourceTag) {
       const alreadySaved = (customFoods || []).some(
         (c) => c.name.toLowerCase() === selectedFood.name.toLowerCase()
@@ -155,9 +226,11 @@ export default function FoodSearchModal({
           name: selectedFood.name,
           brand: selectedFood.brand || '',
           category: selectedFood.category || 'dishes',
-          defaultGrams: selectedFood.defaultGrams || Math.round(g),
+          defaultGrams: selectedFood.defaultGrams || g,
           unitLabel: selectedFood.unitLabel || '',
           unitGrams: selectedFood.unitGrams || 0,
+          packLabel: selectedFood.packLabel || '',
+          packGrams: selectedFood.packGrams || 0,
           calories: selectedFood.calories,
           protein: selectedFood.protein,
           fat: selectedFood.fat,
@@ -169,7 +242,7 @@ export default function FoodSearchModal({
     onAddEntry(mealType, {
       id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: selectedFood.name,
-      grams: Math.round(g),
+      grams: g,
       calories: Math.round(selectedFood.calories * factor),
       protein: Number((selectedFood.protein * factor).toFixed(1)),
       fat: Number((selectedFood.fat * factor).toFixed(1)),
@@ -189,7 +262,6 @@ export default function FoodSearchModal({
     const fat = Math.max(0, Number(customFat) || 0);
     const carbs = Math.max(0, Number(customCarbs) || 0);
 
-    // Save to custom foods per 100g for future reuse
     const per100Factor = 100 / g;
     onCreateCustomFood({
       id: `custom-${Date.now()}`,
@@ -216,7 +288,8 @@ export default function FoodSearchModal({
     onClose();
   };
 
-  const portionPresets = useMemo(() => buildPortionPresets(selectedFood), [selectedFood]);
+  const gramPresets = useMemo(() => buildGramPresets(selectedFood), [selectedFood]);
+  const unitPresets = useMemo(() => buildUnitPresets(selectedFood), [selectedFood]);
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Додати продукт">
@@ -285,7 +358,7 @@ export default function FoodSearchModal({
                   type="text"
                   className="text-input"
                   style={{ paddingLeft: 40, paddingRight: trimmedQuery ? 38 : 14 }}
-                  placeholder="Шашлик, Мілка, Біла ніч, Пташине молоко або штрих-код..."
+                  placeholder="Шашлик, Мілка з горішками, Біла ніч, Пташине молоко..."
                   value={query}
                   onChange={(e) => handleQueryChange(e.target.value)}
                 />
@@ -328,7 +401,6 @@ export default function FoodSearchModal({
                 ))}
               </div>
 
-              {/* Online Barcode or Free AI Text Lookup trigger */}
               {trimmedQuery.length >= 2 && (
                 <button
                   id="ai-text-lookup-btn"
@@ -390,7 +462,7 @@ export default function FoodSearchModal({
                           </div>
                           <div className="meal-meta tabular">
                             на 100 г: Б {food.protein} · Ж {food.fat} · В {food.carbs}
-                            {food.unitGrams > 0 && food.unitLabel ? ` · ${food.unitLabel} ≈ ${food.unitGrams} г` : ''}
+                            {food.unitGrams > 0 && food.unitLabel ? ` · 1 ${food.unitLabel} ≈ ${food.unitGrams} г` : ''}
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -406,7 +478,7 @@ export default function FoodSearchModal({
 
                 {filtered.length === 0 && onlineResults.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '18px 12px', color: 'var(--ink-muted)', fontSize: '0.86rem' }}>
-                    У локальній базі не знайдено. Натисніть кнопку <strong>«Знайти через ШІ»</strong> вище — ШІ знайде калорійність будь-якої страви чи бренду й збереже в базу!
+                    У локальній базі не знайдено. Натисніть кнопку <strong>«Знайти через ШІ»</strong> вище — ШІ знайде калорійність на 100 г будь-якої страви чи бренду й збереже в базу!
                   </div>
                 ) : (
                   filtered.map((food) => (
@@ -419,15 +491,15 @@ export default function FoodSearchModal({
                       <div style={{ minWidth: 0, textAlign: 'left' }}>
                         <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{food.name}</div>
                         <div className="meal-meta tabular">
-                          на 100 г: Б {food.protein} · Ж {food.fat} · В {food.carbs}
+                          на 100 г: <strong>{food.calories} ккал</strong> · Б {food.protein} · Ж {food.fat} · В {food.carbs}
                           {food.unitGrams > 0 && food.unitLabel
-                            ? ` · 1 ${food.unitLabel} ≈ ${Math.round((food.calories * food.unitGrams) / 100)} ккал`
+                            ? ` · 1 ${food.unitLabel} (${food.unitGrams} г) ≈ ${Math.round((food.calories * food.unitGrams) / 100)} ккал`
                             : ''}
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <span className="tabular" style={{ fontWeight: 800, color: 'var(--brand-deep)' }}>
-                          {food.calories} ккал
+                          {food.calories}
                         </span>
                         <Plus size={16} color="var(--brand)" />
                       </div>
@@ -440,65 +512,147 @@ export default function FoodSearchModal({
 
           {tab === 'search' && selectedFood && (
             <div className="stack">
-              <div className="card" style={{ padding: 16, background: 'var(--bg-canvas)' }}>
-                <div style={{ fontWeight: 800, fontSize: '1.05rem', fontFamily: 'var(--font-display)' }}>
+              <div className="card" style={{ padding: 15, background: 'var(--bg-canvas)' }}>
+                <div style={{ fontWeight: 800, fontSize: '1.03rem', fontFamily: 'var(--font-display)' }}>
                   {selectedFood.name}
                 </div>
                 <div className="meal-meta tabular" style={{ marginTop: 4 }}>
-                  На 100 г: {selectedFood.calories} ккал · Б {selectedFood.protein}г · Ж{' '}
-                  {selectedFood.fat}г · В {selectedFood.carbs}г
+                  На 100 г: <strong>{selectedFood.calories} ккал</strong> · Б {selectedFood.protein} г · Ж{' '}
+                  {selectedFood.fat} г · В {selectedFood.carbs} г
                 </div>
               </div>
 
-              <div className="field-group">
-                <label className="field-label" htmlFor="portion-grams-input">
-                  Вага порції (грамів)
-                </label>
-                <input
-                  id="portion-grams-input"
-                  type="number"
-                  min={1}
-                  max={3000}
-                  className="text-input tabular"
-                  value={grams}
-                  onChange={(e) => setGrams(e.target.value)}
-                />
-                <div className="portion-pills" style={{ marginTop: 6 }}>
-                  {portionPresets.map((preset) => (
-                    <button
-                      key={`${preset.label}-${preset.grams}`}
-                      type="button"
-                      className={`portion-pill ${Number(grams) === preset.grams ? 'active' : ''}`}
-                      onClick={() => setGrams(preset.grams)}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
+              {/* Measurement mode toggle: Grams vs Cubes / Pieces */}
+              {selectedFood.unitGrams > 0 && (
+                <div className="segment-group" role="tablist" aria-label="Спосіб виміру порції">
+                  <button
+                    id="mode-units-btn"
+                    type="button"
+                    className={`segment-btn ${inputMode === 'units' ? 'active' : ''}`}
+                    onClick={() => handleSwitchMode('units')}
+                  >
+                    {getUnitTitle(selectedFood.unitLabel)} (≈ {selectedFood.unitGrams} г)
+                  </button>
+                  <button
+                    id="mode-grams-btn"
+                    type="button"
+                    className={`segment-btn ${inputMode === 'grams' ? 'active' : ''}`}
+                    onClick={() => handleSwitchMode('grams')}
+                  >
+                    У грамах (г)
+                  </button>
                 </div>
-              </div>
+              )}
+
+              {inputMode === 'units' && selectedFood.unitGrams > 0 ? (
+                <div className="field-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label className="field-label" htmlFor="portion-units-input">
+                      Скільки зʼїли ({getUnitTitle(selectedFood.unitLabel).toLowerCase()})
+                    </label>
+                    <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand)' }}>
+                      = {effectiveGrams} г
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <button
+                      id="units-minus-btn"
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: '10px 14px' }}
+                      aria-label="Зменшити кількість"
+                      onClick={() => stepUnits(-1)}
+                    >
+                      <Minus size={18} />
+                    </button>
+                    <input
+                      id="portion-units-input"
+                      type="number"
+                      min={0.5}
+                      max={100}
+                      step={selectedFood.unitGrams >= 80 ? '0.5' : '1'}
+                      className="text-input tabular"
+                      style={{ textAlign: 'center', fontWeight: 800 }}
+                      value={unitCount}
+                      onChange={(e) => handleUnitCountChange(e.target.value)}
+                    />
+                    <button
+                      id="units-plus-btn"
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: '10px 14px' }}
+                      aria-label="Збільшити кількість"
+                      onClick={() => stepUnits(1)}
+                    >
+                      <Plus size={18} />
+                    </button>
+                  </div>
+
+                  <div className="portion-pills" style={{ marginTop: 6 }}>
+                    {unitPresets.map((p) => (
+                      <button
+                        key={`${p.label}-${p.count}`}
+                        type="button"
+                        className={`portion-pill ${Number(unitCount) === p.count ? 'active' : ''}`}
+                        onClick={() => handleUnitCountChange(p.count)}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="field-group">
+                  <label className="field-label" htmlFor="portion-grams-input">
+                    Вага порції (грамів)
+                  </label>
+                  <input
+                    id="portion-grams-input"
+                    type="number"
+                    min={1}
+                    max={3000}
+                    className="text-input tabular"
+                    value={grams}
+                    onChange={(e) => setGrams(e.target.value)}
+                  />
+                  <div className="portion-pills" style={{ marginTop: 6 }}>
+                    {gramPresets.map((preset) => (
+                      <button
+                        key={`${preset.label}-${preset.grams}`}
+                        type="button"
+                        className={`portion-pill ${Number(grams) === preset.grams ? 'active' : ''}`}
+                        onClick={() => setGrams(preset.grams)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="macro-summary-grid">
                 <div className="macro-box">
                   <div className="macro-box-val tabular" style={{ color: 'var(--brand-deep)' }}>
-                    {Math.round((selectedFood.calories * (Number(grams) || 0)) / 100)}
+                    {Math.round((selectedFood.calories * effectiveGrams) / 100)}
                   </div>
-                  <div className="macro-box-lbl">ккал</div>
+                  <div className="macro-box-lbl">ккал ({effectiveGrams} г)</div>
                 </div>
                 <div className="macro-box">
                   <div className="macro-box-val tabular" style={{ color: 'var(--macro-protein)' }}>
-                    {((selectedFood.protein * (Number(grams) || 0)) / 100).toFixed(1)} г
+                    {((selectedFood.protein * effectiveGrams) / 100).toFixed(1)} г
                   </div>
                   <div className="macro-box-lbl">Білки</div>
                 </div>
                 <div className="macro-box">
                   <div className="macro-box-val tabular" style={{ color: 'var(--macro-fat)' }}>
-                    {((selectedFood.fat * (Number(grams) || 0)) / 100).toFixed(1)} г
+                    {((selectedFood.fat * effectiveGrams) / 100).toFixed(1)} г
                   </div>
                   <div className="macro-box-lbl">Жири</div>
                 </div>
                 <div className="macro-box">
                   <div className="macro-box-val tabular" style={{ color: 'var(--macro-carbs)' }}>
-                    {((selectedFood.carbs * (Number(grams) || 0)) / 100).toFixed(1)} г
+                    {((selectedFood.carbs * effectiveGrams) / 100).toFixed(1)} г
                   </div>
                   <div className="macro-box-lbl">Вуглеводи</div>
                 </div>
@@ -520,7 +674,7 @@ export default function FoodSearchModal({
                   style={{ flex: 1.5 }}
                   onClick={handleConfirmAdd}
                 >
-                  <Plus size={17} /> Додати в {mealLabel.toLowerCase()}
+                  <Plus size={17} /> Додати ({Math.round((selectedFood.calories * effectiveGrams) / 100)} ккал)
                 </button>
               </div>
             </div>
