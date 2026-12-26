@@ -15,7 +15,8 @@ export const DEFAULT_PROFILE = {
   macroPreset: 'balanced',
   customCalories: '',
   addBurnedToLimit: true,
-  garminCalorieMode: 'workouts', // 'workouts' | 'all_active'
+  garminCalorieMode: 'all_active', // 'workouts' | 'all_active'
+  garminModeManual: false,
   onboardingDone: false,
 };
 

@@ -91,7 +91,7 @@ export default function App() {
         setGarminSyncing(true);
         const todayKey = formatDateKey(new Date());
         const startDate = shiftDateKey(todayKey, -14);
-        const byDate = await syncGarminPersonalApi({
+        const { byDate } = await syncGarminPersonalApi({
           apiKey: garminConfig.apiKey,
           proxyUrl: garminConfig.proxyUrl,
           startDate,
@@ -102,7 +102,7 @@ export default function App() {
         const nextCfg = { ...garminConfig, lastSyncAt: new Date().toISOString() };
         saveGarminConfig(nextCfg);
         setGarminConfig(nextCfg);
-        handleImportGarminBatch(byDate);
+        handleImportGarminBatch(byDate, { silent: true });
       } catch {
         // fail silently on background auto-sync; user can still trigger manually
       } finally {
@@ -190,7 +190,7 @@ export default function App() {
   const currentDay = state.days[selectedDate] || getEmptyDay();
   const todayBurned = getDayBurnedCalories(
     currentDay,
-    state.profile.garminCalorieMode || 'workouts'
+    state.profile.garminCalorieMode || 'all_active'
   );
   const effectiveDailyLimit =
     state.profile.addBurnedToLimit !== false
@@ -276,13 +276,36 @@ export default function App() {
     showToast('Тренування видалено');
   };
 
-  const handleImportGarminBatch = (byDate) => {
+  const handleImportGarminBatch = (byDate, options = {}) => {
+    const entries = Object.entries(byDate || {});
     let workoutsAdded = 0;
     let daysUpdated = 0;
+    let hasAnyActiveCalories = false;
+
+    entries.forEach(([dateKey, payload]) => {
+      const existingDay = state.days[dateKey] || getEmptyDay();
+      const existingKeys = new Set(
+        (existingDay.workouts || []).map((w) => w.garminKey).filter(Boolean)
+      );
+      let addedForDay = 0;
+      (payload.workouts || []).forEach((w) => {
+        if (w.garminKey && existingKeys.has(w.garminKey)) return;
+        if (w.garminKey) existingKeys.add(w.garminKey);
+        addedForDay += 1;
+      });
+      const hasSummary =
+        (payload.activeCalories != null && payload.activeCalories > 0) ||
+        (payload.steps != null && payload.steps > 0);
+      if (payload.activeCalories > 0) hasAnyActiveCalories = true;
+      if (addedForDay > 0 || hasSummary) {
+        workoutsAdded += addedForDay;
+        daysUpdated += 1;
+      }
+    });
 
     setState((prev) => {
       const nextDays = { ...prev.days };
-      Object.entries(byDate || {}).forEach(([dateKey, payload]) => {
+      entries.forEach(([dateKey, payload]) => {
         const existingDay = nextDays[dateKey] || getEmptyDay();
         const existingWorkouts = existingDay.workouts || [];
         const existingKeys = new Set(existingWorkouts.map((w) => w.garminKey).filter(Boolean));
@@ -299,8 +322,6 @@ export default function App() {
           (payload.steps != null && payload.steps > 0);
 
         if (newWorkouts.length > 0 || hasSummaryChange) {
-          workoutsAdded += newWorkouts.length;
-          daysUpdated += 1;
           nextDays[dateKey] = {
             ...existingDay,
             workouts: [...existingWorkouts, ...newWorkouts],
@@ -315,11 +336,29 @@ export default function App() {
           };
         }
       });
-      return { ...prev, days: nextDays };
+
+      const shouldAutoEnableActive =
+        hasAnyActiveCalories &&
+        !prev.profile.garminModeManual &&
+        prev.profile.garminCalorieMode !== 'all_active';
+
+      return {
+        ...prev,
+        profile: shouldAutoEnableActive
+          ? { ...prev.profile, garminCalorieMode: 'all_active' }
+          : prev.profile,
+        days: nextDays,
+      };
     });
 
-    if (workoutsAdded > 0 || daysUpdated > 0) {
-      showToast(`Garmin: додано ${workoutsAdded} тренувань (${daysUpdated} дн.)`);
+    if (!options.silent && (workoutsAdded > 0 || daysUpdated > 0)) {
+      const todayKey = formatDateKey(new Date());
+      const todayActive = byDate?.[todayKey]?.activeCalories || 0;
+      showToast(
+        todayActive > 0
+          ? `Garmin синхронізовано: сьогодні +${todayActive} активних ккал`
+          : `Garmin: додано ${workoutsAdded} тренувань (${daysUpdated} дн.)`
+      );
     }
     return { workoutsAdded, daysUpdated };
   };
@@ -338,7 +377,7 @@ export default function App() {
     try {
       const todayKey = formatDateKey(new Date());
       const startDate = shiftDateKey(todayKey, -14);
-      const byDate = await syncGarminPersonalApi({
+      const { byDate, meta } = await syncGarminPersonalApi({
         apiKey: garminConfig.apiKey,
         proxyUrl: garminConfig.proxyUrl,
         startDate,
@@ -346,9 +385,17 @@ export default function App() {
         serverBackendAvailable: serverGarminSupported,
       });
       handleSaveGarminConfig({ ...garminConfig, lastSyncAt: new Date().toISOString() });
-      const stats = handleImportGarminBatch(byDate);
-      if (stats.workoutsAdded === 0 && stats.daysUpdated === 0) {
-        showToast('Garmin актуальний — нових тренувань немає');
+      const stats = handleImportGarminBatch(byDate, { silent: true });
+      if (meta.todayActiveCalories > 0) {
+        showToast(
+          `Garmin оновлено: сьогодні +${meta.todayActiveCalories} активних ккал${
+            meta.todaySteps > 0 ? ` · ${meta.todaySteps.toLocaleString('uk-UA')} кроків` : ''
+          }`
+        );
+      } else if (stats.workoutsAdded > 0 || stats.daysUpdated > 0) {
+        showToast(`Garmin оновлено: ${stats.workoutsAdded} тренувань (${stats.daysUpdated} дн.)`);
+      } else {
+        showToast('Garmin актуальний — нових даних за сьогодні ще немає');
       }
     } catch {
       setGarminModalOpen(true);
@@ -606,6 +653,7 @@ export default function App() {
             onDeleteWorkout={handleDeleteWorkout}
             onChangeWater={handleChangeWater}
             onGoProfile={() => setActiveTab('profile')}
+            onUpdateProfileFlags={handleUpdateProfileFlags}
           />
         )}
 

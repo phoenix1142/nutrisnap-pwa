@@ -55,7 +55,7 @@ export default function GarminModal({
   const fileInputRef = useRef(null);
 
   const addBurned = profile.addBurnedToLimit !== false;
-  const calorieMode = profile.garminCalorieMode || 'workouts';
+  const calorieMode = profile.garminCalorieMode || 'all_active';
 
   const baseAppUrl =
     typeof window !== 'undefined'
@@ -86,7 +86,7 @@ export default function GarminModal({
     try {
       const todayKey = formatDateKey(new Date());
       const startDate = shiftDateKey(todayKey, -14);
-      const byDate = await syncGarminPersonalApi({
+      const { byDate, meta } = await syncGarminPersonalApi({
         apiKey,
         proxyUrl,
         startDate,
@@ -96,10 +96,37 @@ export default function GarminModal({
 
       const nowIso = new Date().toISOString();
       onSaveGarminConfig({ apiKey, proxyUrl, lastSyncAt: nowIso });
-      const stats = onImportGarminBatch(byDate);
-      setStatusMsg(
-        `Синхронізовано з Garmin Connect: ${stats.workoutsAdded} тренувань (оновлено ${stats.daysUpdated} дн.). Спалені калорії автоматично додано до ліміту!`
-      );
+      const stats = onImportGarminBatch(byDate, { silent: true });
+
+      if (meta.totalDaysWithData === 0) {
+        const statusHint =
+          meta.sumStatus || meta.actStatus
+            ? ` (HTTP summaries: ${meta.sumStatus ?? '—'}, activities: ${meta.actStatus ?? '—'})`
+            : '';
+        setErrorMsg(
+          `Garmin відповів, але за останні 14 днів не знайдено жодних калорій чи тренувань${statusHint}. Переконайтеся, що годинник синхронізований із додатком Garmin Connect, і перевірте URL Cloudflare Worker.`
+        );
+      } else {
+        const parts = [];
+        if (meta.todayActiveCalories > 0) {
+          parts.push(`сьогодні +${meta.todayActiveCalories} активних ккал`);
+        }
+        if (meta.todaySteps > 0) {
+          parts.push(`${meta.todaySteps.toLocaleString('uk-UA')} кроків`);
+        }
+        if (meta.totalWorkoutsFound > 0) {
+          parts.push(`тренувань за 14 дн.: ${meta.totalWorkoutsFound}`);
+        }
+        const detail = parts.length > 0 ? parts.join(' · ') : `оновлено ${stats.daysUpdated} дн.`;
+        const modeHint =
+          meta.todayActiveCalories > 0 &&
+          meta.todayWorkoutsCount === 0 &&
+          profile.garminModeManual &&
+          calorieMode === 'workouts'
+            ? ' (у вас обрано «Тільки тренування» — перемкніть вище на «Уся активність дня», щоб додати активні ккал до ліміту)'
+            : '';
+        setStatusMsg(`Синхронізовано з Garmin Connect: ${detail}!${modeHint}`);
+      }
     } catch (err) {
       if (err?.code === 'CORS_BLOCKED') {
         setShowWorkerCode(true);
@@ -235,7 +262,9 @@ export default function GarminModal({
                   type="button"
                   className={`segment-btn ${calorieMode === 'workouts' ? 'active' : ''}`}
                   style={{ fontSize: '0.76rem', padding: '7px 8px' }}
-                  onClick={() => onUpdateProfileFlags({ garminCalorieMode: 'workouts' })}
+                  onClick={() =>
+                    onUpdateProfileFlags({ garminCalorieMode: 'workouts', garminModeManual: true })
+                  }
                 >
                   Тільки тренування
                 </button>
@@ -243,7 +272,9 @@ export default function GarminModal({
                   type="button"
                   className={`segment-btn ${calorieMode === 'all_active' ? 'active' : ''}`}
                   style={{ fontSize: '0.76rem', padding: '7px 8px' }}
-                  onClick={() => onUpdateProfileFlags({ garminCalorieMode: 'all_active' })}
+                  onClick={() =>
+                    onUpdateProfileFlags({ garminCalorieMode: 'all_active', garminModeManual: true })
+                  }
                 >
                   Уся активність дня
                 </button>

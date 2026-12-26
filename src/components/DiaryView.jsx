@@ -53,6 +53,7 @@ export default function DiaryView({
   onDeleteWorkout,
   onChangeWater,
   onGoProfile,
+  onUpdateProfileFlags,
 }) {
   const allEntries = [
     ...(dayData.meals.breakfast || []),
@@ -64,7 +65,7 @@ export default function DiaryView({
 
   const eaten = Math.round(totals.calories);
   const addBurned = profile.addBurnedToLimit !== false;
-  const calorieMode = profile.garminCalorieMode || 'workouts';
+  const calorieMode = profile.garminCalorieMode || 'all_active';
   const burned = getDayBurnedCalories(dayData, calorieMode);
   const baseLimit = plan.dailyCalories;
   const effectiveLimit = addBurned ? baseLimit + burned : baseLimit;
@@ -372,8 +373,54 @@ export default function DiaryView({
               </div>
             </div>
 
-            {workouts.length > 0 && (
+            {(workouts.length > 0 || (dayData.garminActiveCalories || 0) > 0) && (
               <div className="meal-items-list">
+                {(dayData.garminActiveCalories || 0) > 0 && (
+                  <div className="meal-entry-row">
+                    <div className="meal-entry-left">
+                      <div className="workout-thumb-badge">
+                        <Footprints size={17} />
+                      </div>
+                      <div className="meal-entry-info">
+                        <div className="meal-entry-title">
+                          <span>Активна енергія дня</span>
+                          <span className="garmin-mini-badge">Garmin</span>
+                        </div>
+                        <div className="meal-entry-sub tabular">
+                          {dayData.garminSteps > 0
+                            ? `${dayData.garminSteps.toLocaleString('uk-UA')} кроків`
+                            : 'Уся активність із годинника Garmin'}
+                          {calorieMode === 'workouts' && ' · не додається в режимі «Тільки тренування»'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="meal-entry-right">
+                      {calorieMode === 'workouts' && onUpdateProfileFlags ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '4px 9px', fontSize: '0.72rem' }}
+                          onClick={() =>
+                            onUpdateProfileFlags({
+                              garminCalorieMode: 'all_active',
+                              garminModeManual: true,
+                            })
+                          }
+                        >
+                          +{Math.round(dayData.garminActiveCalories)} до ліміту
+                        </button>
+                      ) : (
+                        <span
+                          className="meal-entry-kcal tabular"
+                          style={{ color: 'var(--garmin-accent)' }}
+                        >
+                          +{Math.round(dayData.garminActiveCalories)} ккал
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {workouts.map((w) => (
                   <div key={w.id} className="meal-entry-row">
                     <div className="meal-entry-left">

@@ -120,7 +120,7 @@ app.post('/api/garmin/sync', async (req, res) => {
       `${base}/personalapitoken-service/personal-api/personal-api-key/token`,
       {
         method: 'POST',
-        headers: { Authorization: `ApiKey ${key}` },
+        headers: { Accept: '*/*', Authorization: `ApiKey ${key}` },
       }
     );
 
@@ -141,7 +141,7 @@ app.post('/api/garmin/sync', async (req, res) => {
       bearer = parsed.access_token || parsed.token || rawToken;
     }
 
-    const headers = { Authorization: `Bearer ${bearer}` };
+    const headers = { Accept: 'application/json', Authorization: `Bearer ${bearer}` };
     const safeStart = startDate || new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
     const safeEnd = endDate || new Date().toISOString().slice(0, 10);
 
@@ -156,7 +156,12 @@ app.post('/api/garmin/sync', async (req, res) => {
     const activities = actRes.ok ? await actRes.json() : [];
     const dailySummaries = sumRes.ok ? await sumRes.json() : [];
 
-    return res.json({ activities, dailySummaries });
+    return res.json({
+      activities,
+      dailySummaries,
+      actStatus: actRes.status,
+      sumStatus: sumRes.status,
+    });
   } catch (err) {
     console.error('Garmin sync error:', err);
     return res.status(500).json({

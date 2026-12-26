@@ -243,8 +243,21 @@ export function parseGarminTcx(xmlText) {
   return imported;
 }
 
+function unwrapArray(payload, candidateKeys = []) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object') {
+    for (const key of candidateKeys) {
+      if (Array.isArray(payload[key])) return payload[key];
+    }
+    if (payload.calendarDate || payload.date || payload.activityId) {
+      return [payload];
+    }
+  }
+  return [];
+}
+
 /**
- * Normalize Garmin Personal API JSON responses (activities + daily summaries)
+ * Normalize Garmin Personal API JSON responses (activities + v2 daily summaries)
  * into { byDate: { [YYYY-MM-DD]: { workouts: [], activeCalories, steps } } }
  */
 export function normalizeGarminApiPayload(activities = [], dailySummaries = []) {
@@ -257,53 +270,139 @@ export function normalizeGarminApiPayload(activities = [], dailySummaries = []) 
     return byDate[dk];
   };
 
-  if (Array.isArray(activities)) {
-    activities.forEach((act) => {
-      const date = formatGarminDate(act.startTimeLocal || act.startTimeGMT);
-      const calories = Math.round(Number(act.calories || 0));
-      if (!date || calories <= 0) return;
-      const bucket = ensureDate(date);
-      const typeKey =
-        act.activityType?.typeKey || act.activityTypeDTO?.typeKey || 'garmin';
-      const minutes = Math.round(Number(act.duration || act.movingDuration || 0) / 60);
-      const distanceKm = Number((Number(act.distance || 0) / 1000).toFixed(2));
-      const avgHr = Math.round(Number(act.averageHR || 0));
-      const actId = act.activityId ? String(act.activityId) : `${date}-${calories}`;
+  const activitiesArr = unwrapArray(activities, ['activities', 'activityList', 'data', 'items']);
+  activitiesArr.forEach((act) => {
+    if (!act || typeof act !== 'object') return;
+    const summary = act.summaryDTO || {};
+    const date = formatGarminDate(
+      act.startTimeLocal ||
+        act.startTimeGMT ||
+        summary.startTimeLocal ||
+        summary.startTimeGMT ||
+        act.calendarDate
+    );
+    const calories = Math.round(
+      Number(act.calories ?? summary.calories ?? act.activeKilocalories ?? 0)
+    );
+    if (!date || calories <= 0) return;
 
-      bucket.workouts.push({
-        id: `garmin-api-${actId}`,
-        garminKey: `api:${actId}`,
-        name: act.activityName || typeKey || 'Тренування Garmin',
-        type: typeKey,
-        minutes,
-        distanceKm,
-        avgHr,
-        calories,
-        source: 'garmin_api',
-        createdAt: Date.now(),
-      });
+    const bucket = ensureDate(date);
+    const typeKey =
+      act.activityType?.typeKey ||
+      act.activityTypeDTO?.typeKey ||
+      act.sportType ||
+      'garmin';
+    const rawDuration = Number(
+      act.duration ?? act.movingDuration ?? summary.duration ?? summary.movingDuration ?? 0
+    );
+    const minutes = Math.round(rawDuration / 60);
+    const rawDistance = Number(act.distance ?? summary.distance ?? 0);
+    const distanceKm = Number((rawDistance / 1000).toFixed(2));
+    const avgHr = Math.round(Number(act.averageHR ?? summary.averageHR ?? 0));
+    const actId = act.activityId ? String(act.activityId) : `${date}-${calories}-${minutes}`;
+
+    bucket.workouts.push({
+      id: `garmin-api-${actId}`,
+      garminKey: `api:${actId}`,
+      name: act.activityName || typeKey || 'Тренування Garmin',
+      type: typeKey,
+      minutes,
+      distanceKm,
+      avgHr,
+      calories,
+      source: 'garmin_api',
+      createdAt: Date.now(),
     });
-  }
+  });
 
-  const summariesArr = Array.isArray(dailySummaries)
-    ? dailySummaries
-    : Array.isArray(dailySummaries?.data)
-    ? dailySummaries.data
-    : [];
+  // Official /usersummary-service/v2/dailysummaries returns:
+  // { data: [ { calendarDate, calories: { burnedActive, burnedResting, burnedTotal }, movement: { steps: { value } } } ] }
+  const summariesArr = unwrapArray(dailySummaries, ['data', 'dailySummaries', 'summaries', 'items']);
 
   summariesArr.forEach((sum) => {
+    if (!sum || typeof sum !== 'object') return;
     const date = formatGarminDate(sum.calendarDate || sum.date);
     if (!date) return;
     const bucket = ensureDate(date);
-    const activeKcal = Math.round(
-      Number(sum.activeKilocalories ?? sum.activeCalories ?? 0)
-    );
-    const steps = Math.round(Number(sum.totalSteps ?? sum.steps ?? 0));
+
+    const rawActive =
+      sum.calories?.burnedActive ??
+      sum.calories?.activeKilocalories ??
+      sum.calories?.activeCalories ??
+      sum.calories?.active ??
+      sum.values?.activeCalories ??
+      sum.activeKilocalories ??
+      sum.activeCalories ??
+      0;
+
+    const rawSteps =
+      sum.movement?.steps?.value ??
+      (typeof sum.movement?.steps === 'number' ? sum.movement.steps : null) ??
+      sum.movement?.totalSteps ??
+      sum.values?.totalSteps ??
+      sum.totalSteps ??
+      sum.steps ??
+      0;
+
+    const activeKcal = Math.round(Number(rawActive) || 0);
+    const steps = Math.round(Number(rawSteps) || 0);
     if (activeKcal > 0) bucket.activeCalories = activeKcal;
     if (steps > 0) bucket.steps = steps;
   });
 
   return byDate;
+}
+
+export function normalizeProxyUrl(proxyUrl) {
+  const trimmed = String(proxyUrl || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^(https?:\/\/|\/|\.)/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+function buildSyncMeta(byDate, endDate, rawActivities, rawSummaries, extra = {}) {
+  const activitiesArr = unwrapArray(rawActivities, ['activities', 'activityList', 'data', 'items']);
+  const summariesArr = unwrapArray(rawSummaries, ['data', 'dailySummaries', 'summaries', 'items']);
+  const todayBucket = (endDate && byDate[endDate]) || null;
+
+  let totalWorkoutsFound = 0;
+  let totalDaysWithData = 0;
+  let latestActiveDate = null;
+  let latestActiveCalories = 0;
+
+  Object.keys(byDate)
+    .sort()
+    .forEach((dk) => {
+      const b = byDate[dk];
+      const hasWorkouts = (b.workouts || []).length > 0;
+      const hasActive = (b.activeCalories || 0) > 0;
+      const hasSteps = (b.steps || 0) > 0;
+      totalWorkoutsFound += (b.workouts || []).length;
+      if (hasWorkouts || hasActive || hasSteps) {
+        totalDaysWithData += 1;
+      }
+      if (hasActive) {
+        latestActiveDate = dk;
+        latestActiveCalories = b.activeCalories;
+      }
+    });
+
+  return {
+    rawActivitiesCount: activitiesArr.length,
+    rawSummariesCount: summariesArr.length,
+    totalWorkoutsFound,
+    totalDaysWithData,
+    todayActiveCalories: todayBucket?.activeCalories || 0,
+    todaySteps: todayBucket?.steps || 0,
+    todayWorkoutsCount: (todayBucket?.workouts || []).length,
+    latestActiveDate,
+    latestActiveCalories,
+    actStatus: extra.actStatus ?? null,
+    sumStatus: extra.sumStatus ?? null,
+  };
 }
 
 /**
@@ -320,33 +419,60 @@ export async function syncGarminPersonalApi({
   endDate,
   serverBackendAvailable,
 }) {
-  const cleanKey = (apiKey || '').trim();
+  const cleanKey = String(apiKey || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .replace(/^ApiKey\s+/i, '')
+    .trim();
   if (!cleanKey) {
     throw new Error('Введіть ваш Garmin Personal API ключ.');
   }
 
-  const cleanProxy = (proxyUrl || '').trim().replace(/\/+$/, '');
+  const cleanProxy = normalizeProxyUrl(proxyUrl);
 
   // Path 1: Custom free Cloudflare Worker proxy or Express backend
   const targetBackend = cleanProxy || (serverBackendAvailable ? './api/garmin/sync' : '');
   if (targetBackend) {
-    const res = await fetch(targetBackend, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ apiKey: cleanKey, startDate, endDate }),
-    });
-    const data = await res.json().catch(() => ({}));
+    let res;
+    try {
+      res = await fetch(targetBackend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: cleanKey, startDate, endDate }),
+      });
+    } catch {
+      throw new Error(
+        'Не вдалося підключитися до Cloudflare Worker. Перевірте, що URL починається з https:// і Worker задеплоєний.'
+      );
+    }
+
+    const rawText = await res.text().catch(() => '');
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      throw new Error(
+        `Cloudflare Worker повернув не JSON (HTTP ${res.status}). Перевірте, що ви вставили правильний URL Worker (https://....workers.dev) і натиснули Deploy.`
+      );
+    }
+
     if (!res.ok) {
       throw new Error(data.message || `Помилка синхронізації Garmin (${res.status}).`);
     }
-    return normalizeGarminApiPayload(data.activities, data.dailySummaries);
+
+    const byDate = normalizeGarminApiPayload(data.activities, data.dailySummaries);
+    const meta = buildSyncMeta(byDate, endDate, data.activities, data.dailySummaries, {
+      actStatus: data.actStatus,
+      sumStatus: data.sumStatus,
+    });
+    return { byDate, meta };
   }
 
   // Path 2: Direct browser attempt (note: Garmin may block browser CORS on static hosting)
   try {
     const tokenRes = await fetch(`${GARMIN_BASE}${TOKEN_PATH}`, {
       method: 'POST',
-      headers: { Authorization: `ApiKey ${cleanKey}` },
+      headers: { Accept: '*/*', Authorization: `ApiKey ${cleanKey}` },
     });
     if (!tokenRes.ok) {
       throw new Error(
@@ -362,7 +488,7 @@ export async function syncGarminPersonalApi({
       bearer = parsed.access_token || parsed.token || rawToken;
     }
 
-    const authHeaders = { Authorization: `Bearer ${bearer}` };
+    const authHeaders = { Accept: 'application/json', Authorization: `Bearer ${bearer}` };
     const [actRes, sumRes] = await Promise.all([
       fetch(`${GARMIN_BASE}${ACTIVITIES_PATH}?start=0&limit=30`, { headers: authHeaders }),
       fetch(
@@ -373,7 +499,12 @@ export async function syncGarminPersonalApi({
 
     const activities = actRes.ok ? await actRes.json() : [];
     const dailySummaries = sumRes.ok ? await sumRes.json() : [];
-    return normalizeGarminApiPayload(activities, dailySummaries);
+    const byDate = normalizeGarminApiPayload(activities, dailySummaries);
+    const meta = buildSyncMeta(byDate, endDate, activities, dailySummaries, {
+      actStatus: actRes.status,
+      sumStatus: sumRes.status,
+    });
+    return { byDate, meta };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
@@ -469,7 +600,7 @@ export function parseUrlGarminSync(searchString) {
 /**
  * Compute effective burned calories added to the daily limit for a given day.
  */
-export function getDayBurnedCalories(dayData, calorieMode = 'workouts') {
+export function getDayBurnedCalories(dayData, calorieMode = 'all_active') {
   const workouts = dayData?.workouts || [];
   const workoutSum = workouts.reduce((s, w) => s + (Number(w.calories) || 0), 0);
   const dailyActive = Number(dayData?.garminActiveCalories || 0);
@@ -495,14 +626,14 @@ export const CLOUDFLARE_WORKER_SNIPPET = `export default {
       const base = 'https://personal.connectapi.garmin.com';
       const tokenRes = await fetch(base + '/personalapitoken-service/personal-api/personal-api-key/token', {
         method: 'POST',
-        headers: { Authorization: 'ApiKey ' + apiKey },
+        headers: { Accept: '*/*', Authorization: 'ApiKey ' + apiKey },
       });
       if (!tokenRes.ok) {
         return Response.json({ message: 'Garmin відхилив ключ (' + tokenRes.status + ')' }, { status: tokenRes.status, headers: cors });
       }
       const rawToken = (await tokenRes.text()).trim();
       const bearer = rawToken.startsWith('{') ? (JSON.parse(rawToken).access_token || rawToken) : rawToken;
-      const headers = { Authorization: 'Bearer ' + bearer };
+      const headers = { Accept: 'application/json', Authorization: 'Bearer ' + bearer };
 
       const [actRes, sumRes] = await Promise.all([
         fetch(base + '/activitylist-service/activities/search/activities?start=0&limit=30', { headers }),
@@ -510,7 +641,7 @@ export const CLOUDFLARE_WORKER_SNIPPET = `export default {
       ]);
       const activities = actRes.ok ? await actRes.json() : [];
       const dailySummaries = sumRes.ok ? await sumRes.json() : [];
-      return Response.json({ activities, dailySummaries }, { headers: cors });
+      return Response.json({ activities, dailySummaries, actStatus: actRes.status, sumStatus: sumRes.status }, { headers: cors });
     } catch (e) {
       return Response.json({ message: e.message }, { status: 500, headers: cors });
     }

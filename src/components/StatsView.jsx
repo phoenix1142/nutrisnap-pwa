@@ -13,7 +13,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
   const [newWeight, setNewWeight] = useState(String(profile.weight || 75));
   const todayKey = formatDateKey(new Date());
   const addBurned = profile.addBurnedToLimit !== false;
-  const calorieMode = profile.garminCalorieMode || 'workouts';
+  const calorieMode = profile.garminCalorieMode || 'all_active';
 
   const last7Days = useMemo(() => {
     const arr = [];

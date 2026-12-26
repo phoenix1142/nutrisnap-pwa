@@ -27,7 +27,7 @@ export default {
         `${base}/personalapitoken-service/personal-api/personal-api-key/token`,
         {
           method: 'POST',
-          headers: { Authorization: `ApiKey ${apiKey}` },
+          headers: { Accept: '*/*', Authorization: `ApiKey ${apiKey}` },
         }
       );
 
@@ -45,7 +45,7 @@ export default {
         bearer = parsed.access_token || parsed.token || rawToken;
       }
 
-      const headers = { Authorization: `Bearer ${bearer}` };
+      const headers = { Accept: 'application/json', Authorization: `Bearer ${bearer}` };
       const [actRes, sumRes] = await Promise.all([
         fetch(`${base}/activitylist-service/activities/search/activities?start=0&limit=30`, { headers }),
         fetch(
@@ -57,7 +57,10 @@ export default {
       const activities = actRes.ok ? await actRes.json() : [];
       const dailySummaries = sumRes.ok ? await sumRes.json() : [];
 
-      return Response.json({ activities, dailySummaries }, { headers: cors });
+      return Response.json(
+        { activities, dailySummaries, actStatus: actRes.status, sumStatus: sumRes.status },
+        { headers: cors }
+      );
     } catch (err) {
       return Response.json(
         { message: err instanceof Error ? err.message : 'Помилка проксі Garmin' },
