@@ -244,6 +244,40 @@ export default function App() {
     showToast('Запис видалено');
   };
 
+  const handleUpdateEntry = (mealType, entryId, newCalories) => {
+    const cleanKcal = Math.max(0, Math.round(Number(newCalories) || 0));
+    setState((prev) => {
+      const existingDay = prev.days[selectedDate] || getEmptyDay();
+      const list = existingDay.meals[mealType] || [];
+      const updatedList = list.map((e) => {
+        if (e.id !== entryId) return e;
+        const oldKcal = Number(e.calories) || 0;
+        const scale = oldKcal > 0 ? cleanKcal / oldKcal : 1;
+        return {
+          ...e,
+          calories: cleanKcal,
+          protein: oldKcal > 0 ? Number(((Number(e.protein) || 0) * scale).toFixed(1)) : e.protein,
+          fat: oldKcal > 0 ? Number(((Number(e.fat) || 0) * scale).toFixed(1)) : e.fat,
+          carbs: oldKcal > 0 ? Number(((Number(e.carbs) || 0) * scale).toFixed(1)) : e.carbs,
+        };
+      });
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [selectedDate]: {
+            ...existingDay,
+            meals: {
+              ...existingDay.meals,
+              [mealType]: updatedList,
+            },
+          },
+        },
+      };
+    });
+    showToast(`Калорії оновлено: ${cleanKcal} ккал`);
+  };
+
   const handleAddManualWorkout = (dateKey, workout) => {
     setState((prev) => {
       const existingDay = prev.days[dateKey] || getEmptyDay();
@@ -642,6 +676,7 @@ export default function App() {
             onOpenGarmin={() => setGarminModalOpen(true)}
             onQuickGarminSync={handleQuickGarminSync}
             onDeleteEntry={handleDeleteEntry}
+            onUpdateEntry={handleUpdateEntry}
             onDeleteWorkout={handleDeleteWorkout}
             onChangeWater={handleChangeWater}
             onGoProfile={() => setActiveTab('profile')}

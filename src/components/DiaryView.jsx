@@ -16,6 +16,9 @@ import {
   RefreshCw,
   Clock,
   Watch,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import {
   MEAL_TYPES,
@@ -48,12 +51,33 @@ export default function DiaryView({
   onOpenGarmin,
   onQuickGarminSync,
   onDeleteEntry,
+  onUpdateEntry,
   onDeleteWorkout,
   onChangeWater,
   onGoProfile,
   onUpdateProfileFlags,
 }) {
   const [expandedMeals, setExpandedMeals] = useState({});
+  const [editingKey, setEditingKey] = useState(null); // `${mealId}:${entryId}`
+  const [editingKcal, setEditingKcal] = useState('');
+
+  const startEditEntry = (mealId, entry) => {
+    setEditingKey(`${mealId}:${entry.id}`);
+    setEditingKcal(String(Math.round(entry.calories || 0)));
+  };
+
+  const commitEditEntry = (mealId, entryId) => {
+    if (onUpdateEntry && editingKcal !== '') {
+      onUpdateEntry(mealId, entryId, editingKcal);
+    }
+    setEditingKey(null);
+    setEditingKcal('');
+  };
+
+  const cancelEditEntry = () => {
+    setEditingKey(null);
+    setEditingKcal('');
+  };
 
   const toggleMeal = (mealId, hasItems) => {
     if (!hasItems) {
@@ -373,33 +397,82 @@ export default function DiaryView({
 
                   {isOpen && (
                     <div className="meal-items-minimal">
-                      {items.map((entry) => (
-                        <div key={entry.id} className="meal-entry-minimal">
-                          <div className="meal-entry-info">
-                            <div className="meal-entry-title">
-                              <span>{entry.name}</span>
+                      {items.map((entry) => {
+                        const rowKey = `${meal.id}:${entry.id}`;
+                        const isEditing = editingKey === rowKey;
+                        return (
+                          <div key={entry.id} className="meal-entry-minimal">
+                            <div className="meal-entry-info">
+                              <div className="meal-entry-title">
+                                <span>{entry.name}</span>
+                              </div>
+                              <div className="meal-entry-sub tabular">
+                                {entry.grams} г · Б {Math.round(entry.protein)} · Ж{' '}
+                                {Math.round(entry.fat)} · В {Math.round(entry.carbs)}
+                              </div>
                             </div>
-                            <div className="meal-entry-sub tabular">
-                              {entry.grams} г · Б {Math.round(entry.protein)} · Ж{' '}
-                              {Math.round(entry.fat)} · В {Math.round(entry.carbs)}
-                            </div>
-                          </div>
 
-                          <div className="meal-entry-right">
-                            <span className="meal-entry-kcal tabular">
-                              {Math.round(entry.calories)}
-                            </span>
-                            <button
-                              type="button"
-                              className="icon-delete-btn"
-                              aria-label={`Видалити ${entry.name}`}
-                              onClick={() => onDeleteEntry(meal.id, entry.id)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                            <div className="meal-entry-right">
+                              {isEditing ? (
+                                <form
+                                  className="inline-kcal-editor"
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    commitEditEntry(meal.id, entry.id);
+                                  }}
+                                >
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={10000}
+                                    className="inline-kcal-input tabular"
+                                    aria-label="Нова кількість калорій"
+                                    value={editingKcal}
+                                    onChange={(e) => setEditingKcal(e.target.value)}
+                                    autoFocus
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="inline-kcal-btn save"
+                                    aria-label="Зберегти калорії"
+                                  >
+                                    <Check size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="inline-kcal-btn"
+                                    aria-label="Скасувати"
+                                    onClick={cancelEditEntry}
+                                  >
+                                    <X size={14} />
+                                  </button>
+                                </form>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="kcal-edit-pill tabular"
+                                    title="Натисніть, щоб змінити калорії"
+                                    aria-label={`Редагувати калорії для ${entry.name}`}
+                                    onClick={() => startEditEntry(meal.id, entry)}
+                                  >
+                                    <span>{Math.round(entry.calories)}</span>
+                                    <Pencil size={11} style={{ opacity: 0.65 }} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="icon-delete-btn"
+                                    aria-label={`Видалити ${entry.name}`}
+                                    onClick={() => onDeleteEntry(meal.id, entry.id)}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>

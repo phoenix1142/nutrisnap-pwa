@@ -2471,6 +2471,63 @@ img {
   color: var(--ink-secondary);
 }
 
+.kcal-edit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.kcal-edit-pill:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.inline-kcal-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.inline-kcal-input {
+  width: 72px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--brand);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.inline-kcal-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inline-kcal-btn.save {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+
 
 
 
