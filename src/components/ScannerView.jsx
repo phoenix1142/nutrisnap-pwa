@@ -40,6 +40,8 @@ export default function ScannerView({
   const [dishName, setDishName] = useState('');
   const [items, setItems] = useState([]);
   const [multiplier, setMultiplier] = useState(1);
+  const [manualCalories, setManualCalories] = useState(null);
+  const [manualGrams, setManualGrams] = useState(null);
 
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
@@ -79,6 +81,8 @@ export default function ScannerView({
       setDishName(result.dishName);
       setItems(result.items || []);
       setMultiplier(1);
+      setManualCalories(null);
+      setManualGrams(null);
     } catch (err) {
       if (err?.code === 'NO_API_KEY') {
         setNeedsKeyPrompt(true);
@@ -97,6 +101,8 @@ export default function ScannerView({
     }
     setErrorMsg('');
     setAnalysis(null);
+    setManualCalories(null);
+    setManualGrams(null);
     try {
       const compressed = await compressImageFile(file);
       setPreviewUrl(compressed.dataUrl);
@@ -118,6 +124,8 @@ export default function ScannerView({
     setMealType(demo.mealType);
     setIsScanning(true);
     setAnalysis(null);
+    setManualCalories(null);
+    setManualGrams(null);
 
     setTimeout(() => {
       const normalizedItems = demo.analysis.items.map((it, idx) => ({
@@ -147,9 +155,17 @@ export default function ScannerView({
     setItems((prev) =>
       prev.map((it) => (it.id === id ? { ...it, enabled: !it.enabled } : it))
     );
+    setManualCalories(null);
+    setManualGrams(null);
   };
 
-  const computedTotals = useMemo(() => {
+  const handleMultiplierClick = (m) => {
+    setMultiplier(m);
+    setManualCalories(null);
+    setManualGrams(null);
+  };
+
+  const baseTotals = useMemo(() => {
     if (!analysis) return null;
     if (items.length > 0) {
       const active = items.filter((it) => it.enabled);
@@ -179,6 +195,36 @@ export default function ScannerView({
       carbs: Number(((analysis.carbs || 0) * multiplier).toFixed(1)),
     };
   }, [analysis, items, multiplier]);
+
+  const computedTotals = useMemo(() => {
+    if (!baseTotals) return null;
+    let grams = baseTotals.grams;
+    let calories = baseTotals.calories;
+    let scale = 1;
+
+    if (manualGrams !== null) {
+      const parsedGrams = Math.max(0, Math.round(Number(manualGrams) || 0));
+      grams = parsedGrams;
+      if (baseTotals.grams > 0) {
+        scale = parsedGrams / baseTotals.grams;
+        calories = Math.round(baseTotals.calories * scale);
+      }
+    }
+
+    if (manualCalories !== null) {
+      const parsedCal = Math.max(0, Math.round(Number(manualCalories) || 0));
+      calories = parsedCal;
+      scale = baseTotals.calories > 0 ? parsedCal / baseTotals.calories : 1;
+    }
+
+    return {
+      grams,
+      calories,
+      protein: Number((baseTotals.protein * scale).toFixed(1)),
+      fat: Number((baseTotals.fat * scale).toFixed(1)),
+      carbs: Number((baseTotals.carbs * scale).toFixed(1)),
+    };
+  }, [baseTotals, manualCalories, manualGrams]);
 
   const handleAddToDiary = () => {
     if (!analysis || !computedTotals || !analysis.isFood) return;
@@ -445,7 +491,7 @@ export default function ScannerView({
 
               <div className="field-group">
                 <label className="field-label" htmlFor="ai-dish-name-input">
-                  Розпізнана страва (можна відредагувати)
+                  Розпізнана страва
                 </label>
                 <input
                   id="ai-dish-name-input"
@@ -454,6 +500,68 @@ export default function ScannerView({
                   value={dishName}
                   onChange={(e) => setDishName(e.target.value)}
                 />
+              </div>
+
+              {/* Editable Calories & Grams */}
+              <div className="form-grid-2">
+                <div className="field-group">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <label className="field-label" htmlFor="ai-edit-calories-input">
+                      Калорії (ккал)
+                    </label>
+                    {manualCalories !== null && baseTotals && (
+                      <button
+                        type="button"
+                        className="minimal-today-chip"
+                        onClick={() => setManualCalories(null)}
+                      >
+                        ШІ: {baseTotals.calories}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="ai-edit-calories-input"
+                    type="number"
+                    min={0}
+                    max={10000}
+                    className="text-input tabular"
+                    style={{ fontWeight: 700, color: 'var(--brand-deep)' }}
+                    value={manualCalories !== null ? manualCalories : computedTotals.calories}
+                    onChange={(e) => setManualCalories(e.target.value)}
+                  />
+                </div>
+
+                <div className="field-group">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <label className="field-label" htmlFor="ai-edit-grams-input">
+                      Вага (г)
+                    </label>
+                    {manualGrams !== null && baseTotals && (
+                      <button
+                        type="button"
+                        className="minimal-today-chip"
+                        onClick={() => {
+                          setManualGrams(null);
+                          setManualCalories(null);
+                        }}
+                      >
+                        ШІ: {baseTotals.grams}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="ai-edit-grams-input"
+                    type="number"
+                    min={1}
+                    max={5000}
+                    className="text-input tabular"
+                    value={manualGrams !== null ? manualGrams : computedTotals.grams}
+                    onChange={(e) => {
+                      setManualGrams(e.target.value);
+                      setManualCalories(null);
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="macro-summary-grid" style={{ margin: 0 }}>
@@ -486,15 +594,15 @@ export default function ScannerView({
               {/* Portion Multiplier */}
               <div className="field-group">
                 <span className="field-label">
-                  Розмір порції ({computedTotals.grams} г)
+                  Швидкий множник порції
                 </span>
                 <div className="portion-pills">
                   {PORTION_MULTIPLIERS.map((m) => (
                     <button
                       key={m}
                       type="button"
-                      className={`portion-pill ${multiplier === m ? 'active' : ''}`}
-                      onClick={() => setMultiplier(m)}
+                      className={`portion-pill ${multiplier === m && manualCalories === null && manualGrams === null ? 'active' : ''}`}
+                      onClick={() => handleMultiplierClick(m)}
                     >
                       {m}×
                     </button>

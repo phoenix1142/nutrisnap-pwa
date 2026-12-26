@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrisnap-v14';
+const CACHE_NAME = 'nutrisnap-v15';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
