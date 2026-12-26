@@ -104,10 +104,14 @@ export default function App() {
       let nextWorkouts = existingWorkouts;
 
       if (incoming.workout) {
-        const alreadyExists = existingWorkouts.some(
+        const existingIdx = existingWorkouts.findIndex(
           (w) => w.garminKey && w.garminKey === incoming.workout.garminKey
         );
-        if (!alreadyExists) {
+        if (existingIdx >= 0) {
+          nextWorkouts = existingWorkouts.map((w, i) =>
+            i === existingIdx ? { ...w, ...incoming.workout } : w
+          );
+        } else {
           nextWorkouts = [...existingWorkouts, incoming.workout];
         }
       }

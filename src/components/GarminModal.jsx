@@ -61,7 +61,7 @@ export default function GarminModal({
     typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}`
       : 'https://phoenix1142.github.io/nutrisnap-pwa/';
-  const shortcutUrlExample = `${baseAppUrl}?garmin_sync=1&mode=workout&workout=Garmin&burned=`;
+  const shortcutUrlExample = `${baseAppUrl}?garmin_sync=1&burned=`;
 
   const handlePresetPick = (preset) => {
     setPresetId(preset.id);

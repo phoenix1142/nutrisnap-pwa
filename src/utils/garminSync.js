@@ -389,22 +389,41 @@ export async function syncGarminPersonalApi({
 
 /**
  * Parse iOS Shortcuts / Apple Health URL sync params:
- * ?garmin_sync=1&burned=480&workout=Біг&minutes=42&distance=7.1&hr=150&steps=8500&date=2026-12-26
+ * ?garmin_sync=1&burned=542,8&steps=9400&date=2026-12-26
+ * Supports Ukrainian/EU decimal commas ("542,8"), spaces ("1 240,5"), and units ("542 ккал").
+ * Default mode is 'daily_sync' so repeated runs during the day update today's total without duplicates.
  */
 export function parseUrlGarminSync(searchString) {
   const params = new URLSearchParams(searchString);
   if (params.get('garmin_sync') !== '1' && !params.has('burned')) return null;
 
-  const burned = Math.round(Number(params.get('burned') || 0));
-  const steps = Math.round(Number(params.get('steps') || 0));
+  const parseLocalized = (raw) => {
+    if (!raw) return 0;
+    const cleaned = String(raw)
+      .replace(/\u00A0/g, '')
+      .replace(/\s+/g, '')
+      .replace(/,/g, '.')
+      .replace(/[^\d.]/g, '');
+    const parts = cleaned.split('.');
+    if (parts.length > 2) {
+      const dec = parts.pop();
+      return Number(`${parts.join('')}.${dec}`) || 0;
+    }
+    return Number(cleaned) || 0;
+  };
+
+  const burned = Math.round(parseLocalized(params.get('burned')));
+  const steps = Math.round(parseLocalized(params.get('steps')));
   if (burned <= 0 && steps <= 0) return null;
 
   const date = formatGarminDate(params.get('date')) || formatGarminDate(new Date().toISOString());
-  const name = params.get('workout') || 'Garmin Connect (iPhone)';
-  const minutes = Math.round(Number(params.get('minutes') || 0));
-  const distanceKm = Number(Number(params.get('distance') || 0).toFixed(2));
-  const avgHr = Math.round(Number(params.get('hr') || 0));
-  const mode = params.get('mode') || 'workout'; // 'workout' | 'daily_active'
+  const mode = params.get('mode') || 'daily_sync'; // 'daily_sync' | 'workout' | 'daily_active'
+  const name =
+    params.get('workout') ||
+    (mode === 'daily_sync' ? 'Активність Garmin · Apple Health' : 'Garmin Connect (iPhone)');
+  const minutes = Math.round(parseLocalized(params.get('minutes')));
+  const distanceKm = Number(parseLocalized(params.get('distance')).toFixed(2));
+  const avgHr = Math.round(parseLocalized(params.get('hr')));
 
   return {
     date,
@@ -412,13 +431,16 @@ export function parseUrlGarminSync(searchString) {
     steps,
     mode,
     workout:
-      mode === 'daily_active'
+      mode === 'daily_active' || burned <= 0
         ? null
         : {
-            id: `garmin-shortcut-${Date.now()}`,
-            garminKey: `shortcut:${date}:${name.toLowerCase()}:${burned}:${minutes}`,
+            id: mode === 'daily_sync' ? `garmin-health-daily-${date}` : `garmin-shortcut-${Date.now()}`,
+            garminKey:
+              mode === 'daily_sync'
+                ? `health_daily:${date}`
+                : `shortcut:${date}:${name.toLowerCase()}:${burned}:${minutes}`,
             name,
-            type: 'Garmin iOS',
+            type: 'Garmin · Apple Health',
             minutes,
             distanceKm,
             avgHr,
