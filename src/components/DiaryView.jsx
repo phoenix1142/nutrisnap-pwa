@@ -13,6 +13,11 @@ import {
   Sparkles,
   SlidersHorizontal,
   Minus,
+  Flame,
+  Watch,
+  RefreshCw,
+  Footprints,
+  Heart,
 } from 'lucide-react';
 import {
   MEAL_TYPES,
@@ -22,6 +27,7 @@ import {
   sumEntries,
   formatDateKey,
 } from '../utils/nutrition.js';
+import { getDayBurnedCalories } from '../utils/garminSync.js';
 
 function MealIcon({ type }) {
   if (type === 'sunrise') return <Sunrise size={20} />;
@@ -37,9 +43,14 @@ export default function DiaryView({
   allDays,
   plan,
   profile,
+  garminConfig,
+  garminSyncing,
   onOpenAddFood,
   onOpenScanner,
+  onOpenGarmin,
+  onQuickGarminSync,
   onDeleteEntry,
+  onDeleteWorkout,
   onChangeWater,
   onGoProfile,
 }) {
@@ -52,15 +63,19 @@ export default function DiaryView({
   const totals = sumEntries(allEntries);
 
   const eaten = Math.round(totals.calories);
-  const limit = plan.dailyCalories;
-  const remaining = limit - eaten;
+  const addBurned = profile.addBurnedToLimit !== false;
+  const calorieMode = profile.garminCalorieMode || 'workouts';
+  const burned = getDayBurnedCalories(dayData, calorieMode);
+  const baseLimit = plan.dailyCalories;
+  const effectiveLimit = addBurned ? baseLimit + burned : baseLimit;
+  const remaining = effectiveLimit - eaten;
   const isOver = remaining < 0;
-  const pct = Math.min(1, limit > 0 ? eaten / limit : 0);
+  const pct = Math.min(1, effectiveLimit > 0 ? eaten / effectiveLimit : 0);
 
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
   const strokeOffset = circumference * (1 - pct);
-  const ringColor = isOver ? '#dc2626' : pct > 0.9 ? '#f59e0b' : '#16a34a';
+  const ringColor = isOver ? '#dc2626' : pct > 0.9 ? '#f59e0b' : '#22c55e';
 
   // Build 7-day strip centered around today / selected date
   const todayKey = formatDateKey(new Date());
@@ -77,6 +92,7 @@ export default function DiaryView({
 
   const filledGlasses = Math.round((dayData.waterMl || 0) / 250);
   const totalGlasses = Math.max(plan.waterGlasses, filledGlasses);
+  const workouts = dayData.workouts || [];
 
   const macros = [
     {
@@ -107,19 +123,37 @@ export default function DiaryView({
       <div className="page-title-row">
         <div>
           <h1 className="page-h1">Щоденник харчування</h1>
-          <p className="page-subtitle">
-            Ціль: <strong>{plan.goalObj.shortLabel}</strong> · {plan.dailyCalories} ккал/день
+          <p className="page-subtitle tabular">
+            Ціль: <strong>{plan.goalObj.shortLabel}</strong> · Ліміт:{' '}
+            <strong>{effectiveLimit} ккал</strong>
+            {addBurned && burned > 0 && (
+              <span style={{ color: 'var(--garmin-accent)', fontWeight: 700 }}>
+                {' '}
+                ({baseLimit} + {burned} 🔥)
+              </span>
+            )}
           </p>
         </div>
-        <button
-          id="diary-edit-goal-btn"
-          type="button"
-          className="icon-pill-btn"
-          onClick={onGoProfile}
-        >
-          <SlidersHorizontal size={15} />
-          Налаштувати норму
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            id="diary-garmin-btn"
+            type="button"
+            className="icon-pill-btn"
+            onClick={onOpenGarmin}
+          >
+            <Watch size={15} color="var(--garmin-accent)" />
+            Garmin Connect
+          </button>
+          <button
+            id="diary-edit-goal-btn"
+            type="button"
+            className="icon-pill-btn"
+            onClick={onGoProfile}
+          >
+            <SlidersHorizontal size={15} />
+            Норма
+          </button>
+        </div>
       </div>
 
       {!profile.onboardingDone && (
@@ -143,7 +177,7 @@ export default function DiaryView({
       )}
 
       <div className="diary-grid">
-        {/* LEFT COLUMN: Date Strip + Hero Ring + Meals */}
+        {/* LEFT COLUMN: Date Strip + Hero Ring + Meals + Garmin Activity */}
         <div className="stack">
           {/* Date Strip */}
           <section className="card date-strip-card" aria-label="Вибір дати">
@@ -187,7 +221,8 @@ export default function DiaryView({
                 const dayObj = allDays[dk];
                 const hasEntries =
                   dayObj &&
-                  MEAL_TYPES.some((m) => (dayObj.meals?.[m.id] || []).length > 0);
+                  (MEAL_TYPES.some((m) => (dayObj.meals?.[m.id] || []).length > 0) ||
+                    (dayObj.workouts || []).length > 0);
                 const dayNum = Number(dk.split('-')[2]);
                 return (
                   <button
@@ -205,7 +240,7 @@ export default function DiaryView({
             </div>
           </section>
 
-          {/* Yazio Hero Calorie Summary */}
+          {/* Yazio Hero Calorie Summary (Eaten | Remaining Ring | Burned Garmin) */}
           <section className="card hero-summary-card" aria-label="Підсумок калорій">
             <div className="hero-ring-row">
               <div className="hero-side-stat">
@@ -233,15 +268,34 @@ export default function DiaryView({
                   <span className="ring-caption">
                     {isOver ? 'Перевищено' : 'Залишилось'}
                   </span>
-                  <span className="ring-sub-unit">ккал</span>
+                  <span className="ring-sub-unit tabular">з {effectiveLimit} ккал</span>
                 </div>
               </div>
 
-              <div className="hero-side-stat">
-                <span className="hero-side-val tabular">{limit}</span>
-                <span className="hero-side-lbl">Денна норма</span>
-              </div>
+              <button
+                id="hero-burned-btn"
+                type="button"
+                className="hero-side-stat hero-burned-btn"
+                onClick={onOpenGarmin}
+                title="Додати або синхронізувати спалені калорії з Garmin Connect"
+              >
+                <span className="hero-side-val tabular" style={{ color: burned > 0 ? 'var(--garmin-accent)' : 'var(--ink-primary)' }}>
+                  {burned > 0 ? `+${burned}` : '0'}
+                </span>
+                <span className="hero-side-lbl" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+                  <Flame size={12} color="var(--garmin-accent)" /> Спалено
+                </span>
+              </button>
             </div>
+
+            {addBurned && burned > 0 && (
+              <div className="burned-bonus-strip tabular">
+                <Flame size={14} />
+                <span>
+                  Денний ліміт збільшено на <strong>+{burned} ккал</strong> завдяки активності ({baseLimit} + {burned} = <strong>{effectiveLimit} ккал</strong>)
+                </span>
+              </div>
+            )}
 
             <div className="macros-row">
               {macros.map((m) => {
@@ -266,11 +320,108 @@ export default function DiaryView({
             </div>
           </section>
 
+          {/* Garmin Connect & Activity Card */}
+          <section className="card meal-card garmin-activity-card" aria-label="Активність Garmin">
+            <div className="meal-card-header">
+              <div className="meal-title-wrap">
+                <div className="meal-icon-box garmin">
+                  <Flame size={20} />
+                </div>
+                <div>
+                  <h2 className="meal-name">Активність · Garmin Connect</h2>
+                  <div className="meal-meta tabular">
+                    {burned > 0 ? (
+                      <>
+                        <strong style={{ color: 'var(--garmin-accent)' }}>+{burned} ккал</strong>{' '}
+                        {addBurned ? 'додано до ліміту' : 'спалено'}
+                      </>
+                    ) : (
+                      <span>Синхронізуйте тренування, щоб додати ккал до ліміту</span>
+                    )}
+                    {dayData.garminSteps > 0 && (
+                      <span> · 👟 {dayData.garminSteps.toLocaleString('uk-UA')} кроків</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="meal-actions">
+                {garminConfig.apiKey && (
+                  <button
+                    id="quick-garmin-sync-btn"
+                    type="button"
+                    className="meal-cam-btn"
+                    title="Оновити дані з Garmin Connect"
+                    aria-label="Синхронізувати Garmin"
+                    disabled={garminSyncing}
+                    onClick={onQuickGarminSync}
+                  >
+                    <RefreshCw size={16} className={garminSyncing ? 'spin' : ''} />
+                  </button>
+                )}
+                <button
+                  id="add-workout-garmin-btn"
+                  type="button"
+                  className="meal-add-btn"
+                  title="Garmin Connect / Додати тренування"
+                  aria-label="Відкрити Garmin Connect"
+                  onClick={onOpenGarmin}
+                >
+                  <Plus size={19} />
+                </button>
+              </div>
+            </div>
+
+            {workouts.length > 0 && (
+              <div className="meal-items-list">
+                {workouts.map((w) => (
+                  <div key={w.id} className="meal-entry-row">
+                    <div className="meal-entry-left">
+                      <div className="workout-thumb-badge">
+                        <Watch size={17} />
+                      </div>
+                      <div className="meal-entry-info">
+                        <div className="meal-entry-title">
+                          <span>{w.name}</span>
+                          {w.source !== 'manual' && (
+                            <span className="garmin-mini-badge">Garmin</span>
+                          )}
+                        </div>
+                        <div className="meal-entry-sub tabular">
+                          {w.minutes > 0 && `${w.minutes} хв`}
+                          {w.distanceKm > 0 && ` · ${w.distanceKm} км`}
+                          {w.avgHr > 0 && ` · ♥ ${w.avgHr} уд/хв`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="meal-entry-right">
+                      <span
+                        className="meal-entry-kcal tabular"
+                        style={{ color: 'var(--garmin-accent)' }}
+                      >
+                        +{Math.round(w.calories)} ккал
+                      </span>
+                      <button
+                        type="button"
+                        className="icon-delete-btn"
+                        aria-label={`Видалити тренування ${w.name}`}
+                        onClick={() => onDeleteWorkout(w.id)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           {/* Meal Sections */}
           {MEAL_TYPES.map((meal) => {
             const items = dayData.meals[meal.id] || [];
             const mealSum = sumEntries(items);
-            const recommended = Math.round(limit * meal.share);
+            const recommended = Math.round(effectiveLimit * meal.share);
 
             return (
               <section key={meal.id} className="card meal-card">

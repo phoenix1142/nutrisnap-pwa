@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Flame, TrendingDown, Scale, Droplets, Plus } from 'lucide-react';
+import { Flame, TrendingDown, Scale, Watch, Plus } from 'lucide-react';
 import {
   MEAL_TYPES,
   formatDateKey,
@@ -7,10 +7,13 @@ import {
   shiftDateKey,
   sumEntries,
 } from '../utils/nutrition.js';
+import { getDayBurnedCalories } from '../utils/garminSync.js';
 
 export default function StatsView({ days, weightLog, profile, plan, onLogWeight }) {
   const [newWeight, setNewWeight] = useState(String(profile.weight || 75));
   const todayKey = formatDateKey(new Date());
+  const addBurned = profile.addBurnedToLimit !== false;
+  const calorieMode = profile.garminCalorieMode || 'workouts';
 
   const last7Days = useMemo(() => {
     const arr = [];
@@ -21,11 +24,14 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
         ? MEAL_TYPES.flatMap((m) => dayObj.meals?.[m.id] || [])
         : [];
       const sum = sumEntries(all);
+      const burned = getDayBurnedCalories(dayObj, calorieMode);
       arr.push({
         dateKey: dk,
         weekday: getShortWeekday(dk),
         dayNum: Number(dk.split('-')[2]),
         calories: Math.round(sum.calories),
+        burned,
+        effectiveLimit: addBurned ? plan.dailyCalories + burned : plan.dailyCalories,
         protein: Math.round(sum.protein),
         fat: Math.round(sum.fat),
         carbs: Math.round(sum.carbs),
@@ -33,12 +39,13 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
       });
     }
     return arr;
-  }, [days, todayKey]);
+  }, [days, todayKey, addBurned, calorieMode, plan.dailyCalories]);
 
   const activeDays = last7Days.filter((d) => d.calories > 0);
   const avgCalories = activeDays.length
     ? Math.round(activeDays.reduce((s, d) => s + d.calories, 0) / activeDays.length)
     : 0;
+  const totalBurnedWeek = last7Days.reduce((s, d) => s + d.burned, 0);
   const avgProtein = activeDays.length
     ? Math.round(activeDays.reduce((s, d) => s + d.protein, 0) / activeDays.length)
     : 0;
@@ -48,12 +55,9 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
   const avgCarbs = activeDays.length
     ? Math.round(activeDays.reduce((s, d) => s + d.carbs, 0) / activeDays.length)
     : 0;
-  const avgWater = activeDays.length
-    ? (activeDays.reduce((s, d) => s + d.waterMl, 0) / activeDays.length / 1000).toFixed(1)
-    : '0.0';
 
   const daysWithinLimit = activeDays.filter(
-    (d) => d.calories <= plan.dailyCalories * 1.05
+    (d) => d.calories <= d.effectiveLimit * 1.05
   ).length;
 
   const maxChartKcal = Math.max(
@@ -104,7 +108,7 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
       <div className="page-title-row">
         <div>
           <h1 className="page-h1">Статистика та прогрес</h1>
-          <p className="page-subtitle">Динаміка калорій, БЖВ і ваги за останні 7 днів</p>
+          <p className="page-subtitle">Динаміка калорій, тренувань Garmin, БЖВ і ваги за 7 днів</p>
         </div>
       </div>
 
@@ -113,21 +117,32 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
         <div className="card kpi-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="kpi-label">Середнє за 7 днів</span>
-            <Flame size={17} color="#16a34a" />
+            <Flame size={17} color="#22c55e" />
           </div>
           <div className="kpi-val tabular">{avgCalories} ккал</div>
-          <div className="kpi-sub">Норма: {plan.dailyCalories} ккал</div>
+          <div className="kpi-sub">Базова норма: {plan.dailyCalories} ккал</div>
         </div>
 
         <div className="card kpi-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">Днів у межах норми</span>
+            <span className="kpi-label">Спалено (Garmin)</span>
+            <Watch size={17} color="var(--garmin-accent)" />
+          </div>
+          <div className="kpi-val tabular" style={{ color: totalBurnedWeek > 0 ? 'var(--garmin-accent)' : undefined }}>
+            +{totalBurnedWeek} ккал
+          </div>
+          <div className="kpi-sub">За останні 7 днів</div>
+        </div>
+
+        <div className="card kpi-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="kpi-label">Днів у межах ліміту</span>
             <TrendingDown size={17} color="#0ea5e9" />
           </div>
           <div className="kpi-val tabular">
             {daysWithinLimit} / {activeDays.length || 0}
           </div>
-          <div className="kpi-sub">Активних днів тижня</div>
+          <div className="kpi-sub">З урахуванням активності</div>
         </div>
 
         <div className="card kpi-card">
@@ -139,15 +154,6 @@ export default function StatsView({ days, weightLog, profile, plan, onLogWeight 
           <div className="kpi-sub">
             До цілі: {Math.abs(profile.weight - profile.targetWeight).toFixed(1)} кг
           </div>
-        </div>
-
-        <div className="card kpi-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">Середня вода</span>
-            <Droplets size={17} color="#06b6d4" />
-          </div>
-          <div className="kpi-val tabular">{avgWater} л</div>
-          <div className="kpi-sub">Ціль: {(plan.waterMl / 1000).toFixed(2)} л/день</div>
         </div>
       </div>
 

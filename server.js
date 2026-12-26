@@ -100,7 +100,70 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     serverGeminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    garminSyncSupported: true,
   });
+});
+
+app.post('/api/garmin/sync', async (req, res) => {
+  try {
+    const { apiKey, startDate, endDate } = req.body || {};
+    const key = String(apiKey || process.env.GARMIN_PERSONAL_API_KEY || '').trim();
+    if (!key) {
+      return res.status(400).json({
+        error: 'MISSING_GARMIN_KEY',
+        message: 'Введіть ваш Garmin Personal API ключ.',
+      });
+    }
+
+    const base = 'https://personal.connectapi.garmin.com';
+    const tokenRes = await fetch(
+      `${base}/personalapitoken-service/personal-api/personal-api-key/token`,
+      {
+        method: 'POST',
+        headers: { Authorization: `ApiKey ${key}` },
+      }
+    );
+
+    if (!tokenRes.ok) {
+      return res.status(tokenRes.status).json({
+        error: 'GARMIN_AUTH_FAILED',
+        message:
+          tokenRes.status === 401
+            ? 'Garmin відхилив Personal API ключ (401). Перевірте ключ або створіть новий у Garmin Connect.'
+            : `Помилка авторизації Garmin (${tokenRes.status}).`,
+      });
+    }
+
+    const rawToken = (await tokenRes.text()).trim();
+    let bearer = rawToken;
+    if (rawToken.startsWith('{')) {
+      const parsed = JSON.parse(rawToken);
+      bearer = parsed.access_token || parsed.token || rawToken;
+    }
+
+    const headers = { Authorization: `Bearer ${bearer}` };
+    const safeStart = startDate || new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+    const safeEnd = endDate || new Date().toISOString().slice(0, 10);
+
+    const [actRes, sumRes] = await Promise.all([
+      fetch(`${base}/activitylist-service/activities/search/activities?start=0&limit=30`, { headers }),
+      fetch(
+        `${base}/usersummary-service/v2/dailysummaries?startDate=${encodeURIComponent(safeStart)}&endDate=${encodeURIComponent(safeEnd)}`,
+        { headers }
+      ),
+    ]);
+
+    const activities = actRes.ok ? await actRes.json() : [];
+    const dailySummaries = sumRes.ok ? await sumRes.json() : [];
+
+    return res.json({ activities, dailySummaries });
+  } catch (err) {
+    console.error('Garmin sync error:', err);
+    return res.status(500).json({
+      error: 'GARMIN_SYNC_FAILED',
+      message: err instanceof Error ? err.message : 'Помилка синхронізації з Garmin Connect.',
+    });
+  }
 });
 
 app.post('/api/analyze-food', async (req, res) => {

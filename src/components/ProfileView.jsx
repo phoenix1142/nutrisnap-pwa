@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Moon,
   Sun,
+  Watch,
 } from 'lucide-react';
 import {
   ACTIVITY_LEVELS,
@@ -23,6 +24,8 @@ export default function ProfileView({
   onSaveProfile,
   theme,
   onChangeTheme,
+  garminConfig,
+  onOpenGarmin,
   geminiApiKey,
   serverGeminiConfigured,
   onSaveApiKey,
@@ -387,6 +390,35 @@ export default function ProfileView({
                 Отримати безкоштовно <ExternalLink size={14} />
               </a>
             </div>
+          </section>
+
+          {/* Garmin Connect Integration */}
+          <section className="card stack" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Watch size={19} color="var(--garmin-accent)" />
+              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.02rem', fontWeight: 800 }}>
+                Garmin Connect та спалені калорії
+              </h3>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
+              Підключіть офіційний <strong>Garmin Personal API</strong>, імпортуйте файл{' '}
+              <code>Activities.csv</code> / <code>.tcx</code> або налаштуйте авто-синк на iPhone.
+              Спалені калорії {profile.addBurnedToLimit !== false ? 'додаються до денного ліміту' : 'відображаються окремо'}.
+            </p>
+            {garminConfig?.lastSyncAt && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--brand-deep)', fontWeight: 600 }}>
+                Остання синхронізація:{' '}
+                {new Date(garminConfig.lastSyncAt).toLocaleString('uk-UA')}
+              </div>
+            )}
+            <button
+              id="profile-open-garmin-btn"
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onOpenGarmin}
+            >
+              <Watch size={16} /> Налаштувати або синхронізувати Garmin
+            </button>
           </section>
 
           {/* Theme Appearance */}

@@ -8,22 +8,31 @@ import {
   SlidersHorizontal,
   Sun,
   Moon,
+  Watch,
 } from 'lucide-react';
 import DiaryView from './components/DiaryView.jsx';
 import ScannerView from './components/ScannerView.jsx';
 import StatsView from './components/StatsView.jsx';
 import ProfileView from './components/ProfileView.jsx';
 import FoodSearchModal from './components/FoodSearchModal.jsx';
-import { calculateNutritionPlan, formatDateKey } from './utils/nutrition.js';
+import GarminModal from './components/GarminModal.jsx';
+import { calculateNutritionPlan, formatDateKey, shiftDateKey } from './utils/nutrition.js';
 import {
   getEmptyDay,
   loadAppState,
+  loadGarminConfig,
   loadGeminiApiKey,
   loadThemePreference,
   saveAppState,
+  saveGarminConfig,
   saveGeminiApiKey,
   saveThemePreference,
 } from './utils/storage.js';
+import {
+  getDayBurnedCalories,
+  parseUrlGarminSync,
+  syncGarminPersonalApi,
+} from './utils/garminSync.js';
 
 export default function App() {
   const [state, setState] = useState(() => loadAppState());
@@ -32,8 +41,12 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => formatDateKey(new Date()));
   const [scannerMealType, setScannerMealType] = useState('lunch');
   const [addFoodMealType, setAddFoodMealType] = useState(null);
+  const [garminModalOpen, setGarminModalOpen] = useState(false);
+  const [garminConfig, setGarminConfig] = useState(() => loadGarminConfig());
+  const [garminSyncing, setGarminSyncing] = useState(false);
   const [geminiApiKey, setGeminiApiKey] = useState(() => loadGeminiApiKey());
   const [serverGeminiConfigured, setServerGeminiConfigured] = useState(false);
+  const [serverGarminSupported, setServerGarminSupported] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
   const [toast, setToast] = useState('');
 
@@ -54,12 +67,13 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Detect optional server-configured Gemini API key
+  // Detect optional server-configured Gemini API key & Garmin sync route
   useEffect(() => {
     fetch('./api/health')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && d.serverGeminiConfigured) setServerGeminiConfigured(true);
+        if (d?.serverGeminiConfigured) setServerGeminiConfigured(true);
+        if (d?.garminSyncSupported) setServerGarminSupported(true);
       })
       .catch(() => {});
   }, []);
@@ -76,11 +90,71 @@ export default function App() {
 
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2800);
+    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 3200);
   };
+
+  // Handle iPhone Shortcuts / Apple Health URL deep-link sync (?garmin_sync=1&burned=540...)
+  useEffect(() => {
+    const incoming = parseUrlGarminSync(window.location.search);
+    if (!incoming) return;
+
+    setState((prev) => {
+      const existingDay = prev.days[incoming.date] || getEmptyDay();
+      const existingWorkouts = existingDay.workouts || [];
+      let nextWorkouts = existingWorkouts;
+
+      if (incoming.workout) {
+        const alreadyExists = existingWorkouts.some(
+          (w) => w.garminKey && w.garminKey === incoming.workout.garminKey
+        );
+        if (!alreadyExists) {
+          nextWorkouts = [...existingWorkouts, incoming.workout];
+        }
+      }
+
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [incoming.date]: {
+            ...existingDay,
+            workouts: nextWorkouts,
+            garminActiveCalories:
+              incoming.mode === 'daily_active' && incoming.burned > 0
+                ? incoming.burned
+                : existingDay.garminActiveCalories ?? null,
+            garminSteps: incoming.steps > 0 ? incoming.steps : existingDay.garminSteps || 0,
+          },
+        },
+      };
+    });
+
+    setSelectedDate(incoming.date);
+    setActiveTab('diary');
+    showToast(
+      incoming.burned > 0
+        ? `Garmin синхронізовано: +${incoming.burned} ккал додано до ліміту!`
+        : `Garmin синхронізовано: ${incoming.steps} кроків`
+    );
+
+    try {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+    } catch {
+      // ignore history errors
+    }
+  }, []);
 
   const plan = useMemo(() => calculateNutritionPlan(state.profile), [state.profile]);
   const currentDay = state.days[selectedDate] || getEmptyDay();
+  const todayBurned = getDayBurnedCalories(
+    currentDay,
+    state.profile.garminCalorieMode || 'workouts'
+  );
+  const effectiveDailyLimit =
+    state.profile.addBurnedToLimit !== false
+      ? plan.dailyCalories + todayBurned
+      : plan.dailyCalories;
 
   const handleAddEntry = (mealType, entry) => {
     setState((prev) => {
@@ -125,6 +199,128 @@ export default function App() {
       };
     });
     showToast('Запис видалено');
+  };
+
+  const handleAddManualWorkout = (dateKey, workout) => {
+    setState((prev) => {
+      const existingDay = prev.days[dateKey] || getEmptyDay();
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [dateKey]: {
+            ...existingDay,
+            workouts: [...(existingDay.workouts || []), workout],
+          },
+        },
+      };
+    });
+    showToast(`Тренування додано: +${workout.calories} ккал до ліміту!`);
+  };
+
+  const handleDeleteWorkout = (workoutId) => {
+    setState((prev) => {
+      const existingDay = prev.days[selectedDate] || getEmptyDay();
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [selectedDate]: {
+            ...existingDay,
+            workouts: (existingDay.workouts || []).filter((w) => w.id !== workoutId),
+          },
+        },
+      };
+    });
+    showToast('Тренування видалено');
+  };
+
+  const handleImportGarminBatch = (byDate) => {
+    let workoutsAdded = 0;
+    let daysUpdated = 0;
+
+    setState((prev) => {
+      const nextDays = { ...prev.days };
+      Object.entries(byDate || {}).forEach(([dateKey, payload]) => {
+        const existingDay = nextDays[dateKey] || getEmptyDay();
+        const existingWorkouts = existingDay.workouts || [];
+        const existingKeys = new Set(existingWorkouts.map((w) => w.garminKey).filter(Boolean));
+        const newWorkouts = [];
+
+        (payload.workouts || []).forEach((w) => {
+          if (w.garminKey && existingKeys.has(w.garminKey)) return;
+          if (w.garminKey) existingKeys.add(w.garminKey);
+          newWorkouts.push(w);
+        });
+
+        const hasSummaryChange =
+          (payload.activeCalories != null && payload.activeCalories > 0) ||
+          (payload.steps != null && payload.steps > 0);
+
+        if (newWorkouts.length > 0 || hasSummaryChange) {
+          workoutsAdded += newWorkouts.length;
+          daysUpdated += 1;
+          nextDays[dateKey] = {
+            ...existingDay,
+            workouts: [...existingWorkouts, ...newWorkouts],
+            garminActiveCalories:
+              payload.activeCalories != null && payload.activeCalories > 0
+                ? payload.activeCalories
+                : existingDay.garminActiveCalories ?? null,
+            garminSteps:
+              payload.steps != null && payload.steps > 0
+                ? payload.steps
+                : existingDay.garminSteps || 0,
+          };
+        }
+      });
+      return { ...prev, days: nextDays };
+    });
+
+    if (workoutsAdded > 0 || daysUpdated > 0) {
+      showToast(`Garmin: додано ${workoutsAdded} тренувань (${daysUpdated} дн.)`);
+    }
+    return { workoutsAdded, daysUpdated };
+  };
+
+  const handleSaveGarminConfig = (nextCfg) => {
+    saveGarminConfig(nextCfg);
+    setGarminConfig(nextCfg);
+  };
+
+  const handleQuickGarminSync = async () => {
+    if (!garminConfig.apiKey) {
+      setGarminModalOpen(true);
+      return;
+    }
+    setGarminSyncing(true);
+    try {
+      const todayKey = formatDateKey(new Date());
+      const startDate = shiftDateKey(todayKey, -14);
+      const byDate = await syncGarminPersonalApi({
+        apiKey: garminConfig.apiKey,
+        proxyUrl: garminConfig.proxyUrl,
+        startDate,
+        endDate: todayKey,
+        serverBackendAvailable: serverGarminSupported,
+      });
+      handleSaveGarminConfig({ ...garminConfig, lastSyncAt: new Date().toISOString() });
+      const stats = handleImportGarminBatch(byDate);
+      if (stats.workoutsAdded === 0 && stats.daysUpdated === 0) {
+        showToast('Garmin актуальний — нових тренувань немає');
+      }
+    } catch {
+      setGarminModalOpen(true);
+    } finally {
+      setGarminSyncing(false);
+    }
+  };
+
+  const handleUpdateProfileFlags = (patch) => {
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, ...patch },
+    }));
   };
 
   const handleChangeWater = (nextWaterMl) => {
@@ -270,6 +466,14 @@ export default function App() {
           >
             <UserRound size={19} /> Профіль і норма
           </button>
+          <button
+            id="nav-garmin-desktop"
+            type="button"
+            className="rail-btn"
+            onClick={() => setGarminModalOpen(true)}
+          >
+            <Watch size={19} color="var(--garmin-accent)" /> Garmin Connect
+          </button>
         </nav>
 
         <button
@@ -296,10 +500,16 @@ export default function App() {
           </button>
 
           <div className="rail-goal-chip">
-            <div className="rail-goal-label">Денний ліміт</div>
-            <div className="rail-goal-value tabular">{plan.dailyCalories} ккал</div>
+            <div className="rail-goal-label">
+              {todayBurned > 0 && state.profile.addBurnedToLimit !== false
+                ? 'Ліміт із Garmin 🔥'
+                : 'Денний ліміт'}
+            </div>
+            <div className="rail-goal-value tabular">{effectiveDailyLimit} ккал</div>
             <div className="rail-goal-sub tabular">
-              Б {plan.proteinGrams}г · Ж {plan.fatGrams}г · В {plan.carbsGrams}г
+              {todayBurned > 0 && state.profile.addBurnedToLimit !== false
+                ? `База ${plan.dailyCalories} + ${todayBurned} спалено`
+                : `Б ${plan.proteinGrams}г · Ж ${plan.fatGrams}г · В ${plan.carbsGrams}г`}
             </div>
           </div>
         </div>
@@ -332,7 +542,7 @@ export default function App() {
               onClick={() => setActiveTab('profile')}
             >
               <SlidersHorizontal size={14} />
-              <span className="tabular">{plan.dailyCalories} ккал</span>
+              <span className="tabular">{effectiveDailyLimit} ккал</span>
             </button>
           </div>
         </header>
@@ -345,9 +555,14 @@ export default function App() {
             allDays={state.days}
             plan={plan}
             profile={state.profile}
+            garminConfig={garminConfig}
+            garminSyncing={garminSyncing}
             onOpenAddFood={(mealId) => setAddFoodMealType(mealId)}
             onOpenScanner={openScanner}
+            onOpenGarmin={() => setGarminModalOpen(true)}
+            onQuickGarminSync={handleQuickGarminSync}
             onDeleteEntry={handleDeleteEntry}
+            onDeleteWorkout={handleDeleteWorkout}
             onChangeWater={handleChangeWater}
             onGoProfile={() => setActiveTab('profile')}
           />
@@ -379,6 +594,8 @@ export default function App() {
             onSaveProfile={handleSaveProfile}
             theme={theme}
             onChangeTheme={setTheme}
+            garminConfig={garminConfig}
+            onOpenGarmin={() => setGarminModalOpen(true)}
             geminiApiKey={geminiApiKey}
             serverGeminiConfigured={serverGeminiConfigured}
             onSaveApiKey={handleSaveApiKey}
@@ -435,12 +652,13 @@ export default function App() {
         </button>
 
         <button
+          id="nav-garmin-mobile"
           type="button"
           className="bottom-tab"
-          onClick={() => setAddFoodMealType('lunch')}
+          onClick={() => setGarminModalOpen(true)}
         >
-          <SlidersHorizontal size={20} />
-          <span>Продукти</span>
+          <Watch size={20} />
+          <span>Garmin</span>
         </button>
       </nav>
 
@@ -453,6 +671,21 @@ export default function App() {
           onAddEntry={handleAddEntry}
           onCreateCustomFood={handleCreateCustomFood}
           onSwitchToScanner={openScanner}
+        />
+      )}
+
+      {/* Garmin Connect & Workouts Modal */}
+      {garminModalOpen && (
+        <GarminModal
+          selectedDate={selectedDate}
+          garminConfig={garminConfig}
+          profile={state.profile}
+          serverBackendAvailable={serverGarminSupported}
+          onSaveGarminConfig={handleSaveGarminConfig}
+          onUpdateProfileFlags={handleUpdateProfileFlags}
+          onImportGarminBatch={handleImportGarminBatch}
+          onAddManualWorkout={handleAddManualWorkout}
+          onClose={() => setGarminModalOpen(false)}
         />
       )}
 

@@ -14,6 +14,8 @@ export const DEFAULT_PROFILE = {
   goal: 'lose_mild',
   macroPreset: 'balanced',
   customCalories: '',
+  addBurnedToLimit: true,
+  garminCalorieMode: 'workouts', // 'workouts' | 'all_active'
   onboardingDone: false,
 };
 
@@ -166,6 +168,38 @@ export function saveThemePreference(theme) {
   }
 }
 
+const GARMIN_CONFIG_STORAGE = 'nutrisnap_garmin_cfg_v1';
+
+export function loadGarminConfig() {
+  try {
+    const raw = localStorage.getItem(GARMIN_CONFIG_STORAGE);
+    if (!raw) return { apiKey: '', proxyUrl: '', lastSyncAt: null };
+    const parsed = JSON.parse(raw);
+    return {
+      apiKey: String(parsed.apiKey || ''),
+      proxyUrl: String(parsed.proxyUrl || ''),
+      lastSyncAt: parsed.lastSyncAt || null,
+    };
+  } catch {
+    return { apiKey: '', proxyUrl: '', lastSyncAt: null };
+  }
+}
+
+export function saveGarminConfig(cfg) {
+  try {
+    localStorage.setItem(
+      GARMIN_CONFIG_STORAGE,
+      JSON.stringify({
+        apiKey: String(cfg?.apiKey || '').trim(),
+        proxyUrl: String(cfg?.proxyUrl || '').trim(),
+        lastSyncAt: cfg?.lastSyncAt || null,
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
 export function getEmptyDay() {
   return {
     meals: {
@@ -174,6 +208,9 @@ export function getEmptyDay() {
       dinner: [],
       snack: [],
     },
+    workouts: [],
+    garminActiveCalories: null,
+    garminSteps: 0,
     waterMl: 0,
   };
 }
