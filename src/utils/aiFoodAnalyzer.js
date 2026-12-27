@@ -7,22 +7,24 @@
  *  - Per-model 12s AbortController timeout with automatic model failover
  */
 
-const FOOD_PROMPT = `Визнач їжу на фото. Поверни ТІЛЬКИ JSON українською без markdown:
+const FOOD_PROMPT = `Визнач їжу на фото як нутриціолог. Поверни ТІЛЬКИ JSON українською без markdown:
 {"isFood":true,"dishName":"Коротка назва страви","estimatedWeightGrams":300,"calories":420,"protein":25,"fat":14,"carbs":45}
 Якщо на фото немає їжі чи напоїв:
 {"isFood":false,"dishName":"Їжу не розпізнано","estimatedWeightGrams":0,"calories":0,"protein":0,"fat":0,"carbs":0}
-Оціни реалістичну вагу порції на фото в грамах і її калорійність/БЖВ. Усі числа >= 0.`;
+Оціни реалістичну вагу порції в грамах, врахуй гарніри, соуси й олію. Усі числа >= 0.`;
 
+// Balanced quality + speed: flagship Flash with LOW thinking first, then fast fallbacks.
+// Each model declares its own valid thinkingLevel (e.g., gemini-3.8-flash supports LOW+, not MINIMAL).
 const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
+  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.6-flash', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.1-flash-lite', thinkingLevel: 'MINIMAL' },
 ];
 
 const MODEL_TIMEOUT_MS = 12000;
 
-export async function compressImageFile(file, maxDimension = 640, quality = 0.72) {
+export async function compressImageFile(file, maxDimension = 768, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Не вдалося прочитати файл зображення.'));
@@ -66,7 +68,7 @@ export async function compressImageFile(file, maxDimension = 640, quality = 0.72
   });
 }
 
-export function captureVideoFrame(videoEl, maxDimension = 640, quality = 0.72) {
+export function captureVideoFrame(videoEl, maxDimension = 768, quality = 0.78) {
   const vw = videoEl?.videoWidth || 0;
   const vh = videoEl?.videoHeight || 0;
   if (!vw || !vh) {
@@ -170,7 +172,7 @@ async function callGeminiDirect(apiKey, base64, mimeType, { signal, onModelFallb
   let sawTimeout = false;
 
   for (let i = 0; i < GEMINI_MODELS.length; i += 1) {
-    const model = GEMINI_MODELS[i];
+    const { id: model, thinkingLevel } = GEMINI_MODELS[i];
     if (signal?.aborted) {
       const abortErr = new Error('Сканування скасовано.');
       abortErr.code = 'ABORTED';
@@ -206,7 +208,7 @@ async function callGeminiDirect(apiKey, base64, mimeType, { signal, onModelFallb
             generationConfig: {
               responseMimeType: 'application/json',
               thinkingConfig: {
-                thinkingLevel: 'MINIMAL',
+                thinkingLevel,
               },
             },
           }),

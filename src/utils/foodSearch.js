@@ -4,10 +4,10 @@
  */
 
 const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
+  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.6-flash', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.1-flash-lite', thinkingLevel: 'MINIMAL' },
 ];
 
 /**
@@ -208,7 +208,7 @@ export async function lookupFoodWithGemini(query, apiKey) {
   }
 
   let lastErr = null;
-  for (const model of GEMINI_MODELS) {
+  for (const { id: model, thinkingLevel } of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
       cleanKey
     )}`;
@@ -224,7 +224,7 @@ export async function lookupFoodWithGemini(query, apiKey) {
           contents: [{ parts: [{ text: TEXT_LOOKUP_PROMPT(cleanQuery) }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            thinkingConfig: { thinkingLevel: 'MINIMAL' },
+            thinkingConfig: { thinkingLevel },
           },
         }),
       });
