@@ -85,6 +85,43 @@ export async function compressImageFile(file, maxDimension = 1024, quality = 0.8
   });
 }
 
+export function captureVideoFrame(videoEl, maxDimension = 1024, quality = 0.82) {
+  const vw = videoEl?.videoWidth || 0;
+  const vh = videoEl?.videoHeight || 0;
+  if (!vw || !vh) {
+    throw new Error('Камера ще не готова. Зачекайте секунду і спробуйте ще раз.');
+  }
+  let width = vw;
+  let height = vh;
+  if (width > maxDimension || height > maxDimension) {
+    const ratio = Math.min(maxDimension / width, maxDimension / height);
+    width = Math.round(width * ratio);
+    height = Math.round(height * ratio);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(videoEl, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/jpeg', quality);
+
+  const thumbMax = 160;
+  const tRatio = Math.min(thumbMax / width, thumbMax / height, 1);
+  const tCanvas = document.createElement('canvas');
+  tCanvas.width = Math.max(1, Math.round(width * tRatio));
+  tCanvas.height = Math.max(1, Math.round(height * tRatio));
+  const tCtx = tCanvas.getContext('2d');
+  tCtx.drawImage(videoEl, 0, 0, tCanvas.width, tCanvas.height);
+  const thumbUrl = tCanvas.toDataURL('image/jpeg', 0.68);
+
+  return {
+    dataUrl,
+    base64: dataUrl.split(',')[1],
+    mimeType: 'image/jpeg',
+    thumbUrl,
+  };
+}
+
 function normalizeAiResult(raw) {
   const items = Array.isArray(raw.items)
     ? raw.items.map((it, idx) => ({

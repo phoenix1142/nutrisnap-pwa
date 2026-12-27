@@ -217,7 +217,14 @@ export default function App() {
         },
       };
     });
-    showToast(`Додано: ${entry.name} (${entry.calories} ккал)`);
+    const mealNames = {
+      breakfast: 'Сніданок',
+      lunch: 'Обід',
+      dinner: 'Вечерю',
+      snack: 'Перекуси',
+    };
+    const targetName = mealNames[mealType] || 'Щоденник';
+    showToast(`Додано у ${targetName}: ${entry.name} (${entry.calories} ккал)`);
     if (activeTab === 'scan') {
       setActiveTab('diary');
     }
@@ -546,8 +553,16 @@ export default function App() {
     setDeferredInstallPrompt(null);
   };
 
-  const openScanner = (mealId = 'lunch') => {
-    setScannerMealType(mealId);
+  const getDefaultMealByTime = () => {
+    const hour = new Date().getHours();
+    if (hour < 11) return 'breakfast';
+    if (hour < 16) return 'lunch';
+    if (hour < 21) return 'dinner';
+    return 'snack';
+  };
+
+  const openScanner = (mealId) => {
+    setScannerMealType(mealId || getDefaultMealByTime());
     setActiveTab('scan');
   };
 
@@ -604,7 +619,7 @@ export default function App() {
           id="nav-scan-desktop"
           type="button"
           className="rail-scan-cta"
-          onClick={() => openScanner('lunch')}
+          onClick={() => openScanner()}
         >
           <Camera size={19} /> ШІ-Скан їжі
         </button>
@@ -691,6 +706,7 @@ export default function App() {
             serverGeminiConfigured={serverGeminiConfigured}
             onSaveApiKey={handleSaveApiKey}
             onAddEntry={handleAddEntry}
+            onCancel={() => setActiveTab('diary')}
           />
         )}
 
@@ -751,7 +767,7 @@ export default function App() {
             type="button"
             className="bottom-scan-fab"
             aria-label="ШІ-скан їжі по фото"
-            onClick={() => openScanner('lunch')}
+            onClick={() => openScanner()}
           >
             <Camera size={24} />
           </button>
