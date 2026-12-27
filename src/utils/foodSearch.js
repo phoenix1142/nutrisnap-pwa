@@ -4,10 +4,10 @@
  */
 
 const GEMINI_MODELS = [
-  'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
-  'gemini-3.6-flash',
   'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
 ];
 
 /**
@@ -212,23 +212,46 @@ export async function lookupFoodWithGemini(query, apiKey) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
       cleanKey
     )}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: TEXT_LOOKUP_PROMPT(cleanQuery) }] }],
-        generationConfig: { responseMimeType: 'application/json' },
-      }),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: TEXT_LOOKUP_PROMPT(cleanQuery) }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: 'MINIMAL' },
+          },
+        }),
+      });
+    } catch {
+      lastErr = new Error('Таймаут Gemini API');
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!res.ok) {
+      const txt = await res.text().catch(() => '');
       lastErr = new Error(`Gemini (${res.status})`);
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
+      if (
+        res.status === 401 ||
+        res.status === 403 ||
+        (res.status === 400 && /api[_ ]?key|invalid.*key/i.test(txt))
+      ) {
+        break;
+      }
       continue;
     }
 
     const payload = await res.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const parts = payload?.candidates?.[0]?.content?.parts || [];
+    const answerPart = parts.find((p) => !p.thought && typeof p.text === 'string' && p.text.trim());
+    const rawText = answerPart?.text || parts[0]?.text || '';
     const cleaned = rawText
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/```$/i, '')

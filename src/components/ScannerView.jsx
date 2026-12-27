@@ -34,6 +34,8 @@ export default function ScannerView({
   const [capturedUrl, setCapturedUrl] = useState('');
   const [pendingFrame, setPendingFrame] = useState(null); // { base64, mimeType, thumbUrl }
   const [isScanning, setIsScanning] = useState(false);
+  const [scanSeconds, setScanSeconds] = useState(0);
+  const [scanNote, setScanNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [notFoodNotice, setNotFoodNotice] = useState(null);
   const [needsKeyPrompt, setNeedsKeyPrompt] = useState(false);
@@ -41,6 +43,7 @@ export default function ScannerView({
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const abortRef = useRef(null);
   const isMountedRef = useRef(true);
   const galleryInputRef = useRef(null);
   const fallbackCameraInputRef = useRef(null);
@@ -49,8 +52,21 @@ export default function ScannerView({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      abortRef.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isScanning) {
+      setScanSeconds(0);
+      return undefined;
+    }
+    const startedAt = Date.now();
+    const id = setInterval(() => {
+      setScanSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => clearInterval(id);
+  }, [isScanning]);
 
   useEffect(() => {
     if (defaultMealType) {
@@ -109,8 +125,8 @@ export default function ScannerView({
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 960 },
+            width: { ideal: 960 },
+            height: { ideal: 720 },
           },
           audio: false,
         });
@@ -154,7 +170,12 @@ export default function ScannerView({
   const runAnalysisAndAutoAdd = useCallback(
     async (frame, explicitKey = geminiApiKey) => {
       if (!frame?.base64) return;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setIsScanning(true);
+      setScanNote('');
       setErrorMsg('');
       setNotFoodNotice(null);
       setNeedsKeyPrompt(false);
@@ -167,9 +188,15 @@ export default function ScannerView({
           mimeType: frame.mimeType,
           userApiKey: explicitKey,
           serverConfigured: serverGeminiConfigured,
+          signal: controller.signal,
+          onModelFallback: () => {
+            if (isMountedRef.current) {
+              setScanNote('Підключаю резервний сервер ШІ...');
+            }
+          },
         });
 
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || controller.signal.aborted) return;
 
         if (!result.isFood) {
           setNotFoodNotice({
@@ -199,12 +226,20 @@ export default function ScannerView({
         });
       } catch (err) {
         if (!isMountedRef.current) return;
+        if (err?.code === 'ABORTED' || controller.signal.aborted) {
+          setIsScanning(false);
+          return;
+        }
         if (err?.code === 'NO_API_KEY') {
           setNeedsKeyPrompt(true);
         } else {
           setErrorMsg(err instanceof Error ? err.message : 'Не вдалося проаналізувати фото.');
         }
         setIsScanning(false);
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
       }
     },
     [geminiApiKey, onAddEntry, serverGeminiConfigured]
@@ -272,12 +307,14 @@ export default function ScannerView({
   }, [handleFileSelected]);
 
   const handleRetake = () => {
+    abortRef.current?.abort();
     setCapturedUrl('');
     setPendingFrame(null);
     setErrorMsg('');
     setNotFoodNotice(null);
     setNeedsKeyPrompt(false);
     setIsScanning(false);
+    setScanNote('');
     setCameraStatus('starting');
     setCameraSession((s) => s + 1);
   };
@@ -467,6 +504,21 @@ export default function ScannerView({
                   <div className="scan-laser" />
                   <RefreshCw size={26} className="spin" />
                   <span>Додаю у «{activeMealLabel}»...</span>
+                  <span className="scan-substatus tabular">
+                    {scanNote
+                      ? `${scanNote} (${scanSeconds} с)`
+                      : scanSeconds >= 1
+                        ? `ШІ аналізує фото · ${scanSeconds} с`
+                        : 'Швидкий ШІ-аналіз...'}
+                  </span>
+                  <button
+                    id="cancel-scan-btn"
+                    type="button"
+                    className="scan-cancel-btn"
+                    onClick={handleRetake}
+                  >
+                    Скасувати
+                  </button>
                 </div>
               )}
             </div>
