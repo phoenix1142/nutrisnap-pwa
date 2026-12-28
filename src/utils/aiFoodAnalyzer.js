@@ -7,24 +7,22 @@
  *  - Per-model 12s AbortController timeout with automatic model failover
  */
 
-const FOOD_PROMPT = `Визнач їжу на фото як нутриціолог. Поверни ТІЛЬКИ JSON українською без markdown:
-{"isFood":true,"dishName":"Коротка назва страви","estimatedWeightGrams":300,"calories":420,"protein":25,"fat":14,"carbs":45}
-Якщо на фото немає їжі чи напоїв:
-{"isFood":false,"dishName":"Їжу не розпізнано","estimatedWeightGrams":0,"calories":0,"protein":0,"fat":0,"carbs":0}
-Оціни реалістичну вагу порції в грамах, врахуй гарніри, соуси й олію. Усі числа >= 0.`;
+const FOOD_PROMPT = `Визнач їжу на фото. ТІЛЬКИ JSON українською без markdown:
+{"isFood":true,"dishName":"Коротка назва","estimatedWeightGrams":300,"calories":420,"protein":25,"fat":14,"carbs":45}
+Не їжа: {"isFood":false,"dishName":"Їжу не розпізнано","estimatedWeightGrams":0,"calories":0,"protein":0,"fat":0,"carbs":0}
+Оціни вагу порції, гарніри й соуси. Числа >= 0.`;
 
-// Balanced quality + speed: flagship Flash with LOW thinking first, then fast fallbacks.
-// Each model declares its own valid thinkingLevel (e.g., gemini-3.8-flash supports LOW+, not MINIMAL).
+// Ultra-fast recognition: Flash-Lite MINIMAL first (~1-2s), with fast valid fallbacks.
 const GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.6-flash', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'MINIMAL' },
   { id: 'gemini-3.1-flash-lite', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.6-flash', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
 ];
 
-const MODEL_TIMEOUT_MS = 12000;
+const MODEL_TIMEOUT_MS = 9000;
 
-export async function compressImageFile(file, maxDimension = 768, quality = 0.78) {
+export async function compressImageFile(file, maxDimension = 512, quality = 0.7) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Не вдалося прочитати файл зображення.'));
@@ -46,14 +44,14 @@ export async function compressImageFile(file, maxDimension = 768, quality = 0.78
         const dataUrl = canvas.toDataURL('image/jpeg', quality);
 
         // Tiny thumbnail for diary storage in localStorage
-        const thumbMax = 140;
+        const thumbMax = 128;
         const tRatio = Math.min(thumbMax / width, thumbMax / height, 1);
         const tCanvas = document.createElement('canvas');
         tCanvas.width = Math.max(1, Math.round(width * tRatio));
         tCanvas.height = Math.max(1, Math.round(height * tRatio));
         const tCtx = tCanvas.getContext('2d');
         tCtx.drawImage(img, 0, 0, tCanvas.width, tCanvas.height);
-        const thumbUrl = tCanvas.toDataURL('image/jpeg', 0.65);
+        const thumbUrl = tCanvas.toDataURL('image/jpeg', 0.62);
 
         resolve({
           dataUrl,
@@ -68,7 +66,7 @@ export async function compressImageFile(file, maxDimension = 768, quality = 0.78
   });
 }
 
-export function captureVideoFrame(videoEl, maxDimension = 768, quality = 0.78) {
+export function captureVideoFrame(videoEl, maxDimension = 512, quality = 0.7) {
   const vw = videoEl?.videoWidth || 0;
   const vh = videoEl?.videoHeight || 0;
   if (!vw || !vh) {

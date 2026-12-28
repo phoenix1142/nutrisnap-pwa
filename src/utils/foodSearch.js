@@ -4,10 +4,10 @@
  */
 
 const GEMINI_MODELS = [
-  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.6-flash', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'MINIMAL' },
   { id: 'gemini-3.1-flash-lite', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.6-flash', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
 ];
 
 /**

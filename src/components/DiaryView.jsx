@@ -46,6 +46,9 @@ export default function DiaryView({
   profile,
   garminConfig,
   garminSyncing,
+  pendingScans = [],
+  onRetryPendingScan,
+  onDismissPendingScan,
   onOpenAddFood,
   onOpenScanner,
   onOpenGarmin,
@@ -333,6 +336,67 @@ export default function DiaryView({
             </div>
           </section>
 
+          {/* Live background AI scan strip (only visible while recognizing or on error) */}
+          {pendingScans.length > 0 && (
+            <div className="pending-scans-stack" aria-live="polite">
+              {pendingScans.map((scan) => {
+                const targetLabel =
+                  MEAL_TYPES.find((m) => m.id === scan.mealType)?.label || 'Щоденник';
+                return (
+                  <div
+                    key={scan.id}
+                    className={`pending-scan-row ${scan.status === 'error' ? 'error' : ''}`}
+                  >
+                    <div className="pending-scan-left">
+                      {scan.thumbUrl && (
+                        <img
+                          src={scan.thumbUrl}
+                          alt=""
+                          className="pending-scan-thumb"
+                        />
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div className="pending-scan-text">
+                          {scan.status === 'scanning' && (
+                            <RefreshCw size={14} className="spin" color="var(--brand)" />
+                          )}
+                          <span>
+                            {scan.status === 'scanning'
+                              ? `Розпізнаю фото у «${targetLabel}»...`
+                              : `Не вдалося додати у «${targetLabel}»`}
+                          </span>
+                        </div>
+                        {scan.status === 'error' && scan.errorMsg && (
+                          <div className="pending-scan-sub">{scan.errorMsg}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    {scan.status === 'error' && (
+                      <div className="pending-scan-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onRetryPendingScan?.(scan.id)}
+                        >
+                          Повторити
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-kcal-btn"
+                          aria-label="Закрити"
+                          onClick={() => onDismissPendingScan?.(scan.id)}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Unified Minimalist Meals List (collapsed by default, expand on tap) */}
           <section className="card meals-group-card" aria-label="Прийоми їжі">
             {MEAL_TYPES.map((meal) => {
@@ -340,6 +404,9 @@ export default function DiaryView({
               const mealSum = sumEntries(items);
               const recommended = Math.round(effectiveLimit * meal.share);
               const isOpen = Boolean(expandedMeals[meal.id]) && items.length > 0;
+              const isMealScanning = pendingScans.some(
+                (s) => s.status === 'scanning' && s.mealType === meal.id && s.dateKey === selectedDate
+              );
 
               return (
                 <div key={meal.id} className="meal-group-row">
@@ -357,6 +424,11 @@ export default function DiaryView({
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <h2 className="meal-name">{meal.label}</h2>
+                          {isMealScanning && (
+                            <span className="meal-scanning-pill">
+                              <RefreshCw size={10} className="spin" /> ШІ
+                            </span>
+                          )}
                           {items.length > 0 && (
                             <ChevronDown
                               size={15}

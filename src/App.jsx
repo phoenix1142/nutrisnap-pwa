@@ -34,6 +34,7 @@ import {
   parseUrlGarminSync,
   syncGarminPersonalApi,
 } from './utils/garminSync.js';
+import { analyzeFoodPhoto } from './utils/aiFoodAnalyzer.js';
 
 export default function App() {
   const [state, setState] = useState(() => loadAppState());
@@ -50,6 +51,7 @@ export default function App() {
   const [serverGeminiConfigured, setServerGeminiConfigured] = useState(false);
   const [serverGarminSupported, setServerGarminSupported] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [pendingScans, setPendingScans] = useState([]);
   const [toast, setToast] = useState('');
 
   useEffect(() => {
@@ -199,9 +201,9 @@ export default function App() {
       ? plan.dailyCalories + todayBurned
       : plan.dailyCalories;
 
-  const handleAddEntry = (mealType, entry) => {
+  const handleAddEntry = (mealType, entry, targetDateKey = selectedDate) => {
     setState((prev) => {
-      const existingDay = prev.days[selectedDate] || getEmptyDay();
+      const existingDay = prev.days[targetDateKey] || getEmptyDay();
       const updatedMeals = {
         ...existingDay.meals,
         [mealType]: [...(existingDay.meals[mealType] || []), entry],
@@ -210,7 +212,7 @@ export default function App() {
         ...prev,
         days: {
           ...prev.days,
-          [selectedDate]: {
+          [targetDateKey]: {
             ...existingDay,
             meals: updatedMeals,
           },
@@ -228,6 +230,84 @@ export default function App() {
     if (activeTab === 'scan') {
       setActiveTab('diary');
     }
+  };
+
+  const runBackgroundScan = async (scanItem, explicitApiKey = geminiApiKey) => {
+    try {
+      const result = await analyzeFoodPhoto({
+        base64: scanItem.frame.base64,
+        mimeType: scanItem.frame.mimeType,
+        userApiKey: explicitApiKey,
+        serverConfigured: serverGeminiConfigured,
+      });
+
+      setPendingScans((prev) => prev.filter((s) => s.id !== scanItem.id));
+
+      if (!result.isFood) {
+        showToast('Їжу не розпізнано — спробуйте сфотографувати ближче');
+        return;
+      }
+
+      const totalGrams =
+        result.estimatedWeightGrams > 0
+          ? result.estimatedWeightGrams
+          : (result.items || []).reduce((sum, it) => sum + (it.grams || 0), 0) || 250;
+
+      handleAddEntry(
+        scanItem.mealType,
+        {
+          id: `ai-entry-${Date.now()}`,
+          name: result.dishName || 'Розпізнана страва',
+          grams: Math.round(totalGrams),
+          calories: Math.max(0, Math.round(result.calories || 0)),
+          protein: Math.max(0, Number(Number(result.protein || 0).toFixed(1))),
+          fat: Math.max(0, Number(Number(result.fat || 0).toFixed(1))),
+          carbs: Math.max(0, Number(Number(result.carbs || 0).toFixed(1))),
+          source: 'ai',
+          image: scanItem.frame.thumbUrl || undefined,
+          createdAt: Date.now(),
+        },
+        scanItem.dateKey
+      );
+    } catch (err) {
+      const msg =
+        err?.code === 'NO_API_KEY'
+          ? 'Додайте безкоштовний Gemini API ключ у «Норма»'
+          : err instanceof Error
+            ? err.message
+            : 'Не вдалося розпізнати фото';
+      setPendingScans((prev) =>
+        prev.map((s) => (s.id === scanItem.id ? { ...s, status: 'error', errorMsg: msg } : s))
+      );
+    }
+  };
+
+  const handleInstantScan = (mealType, frame, explicitApiKey = geminiApiKey) => {
+    const scanItem = {
+      id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      mealType,
+      dateKey: selectedDate,
+      thumbUrl: frame.thumbUrl,
+      frame,
+      status: 'scanning',
+      errorMsg: '',
+    };
+    setPendingScans((prev) => [scanItem, ...prev]);
+    setActiveTab('diary');
+    runBackgroundScan(scanItem, explicitApiKey);
+  };
+
+  const handleRetryPendingScan = (scanId) => {
+    const found = pendingScans.find((s) => s.id === scanId);
+    if (!found) return;
+    setPendingScans((prev) =>
+      prev.map((s) => (s.id === scanId ? { ...s, status: 'scanning', errorMsg: '' } : s))
+    );
+    runBackgroundScan(found);
+  };
+
+  const handleDismissPendingScan = (scanId) => {
+    setPendingScans((prev) => prev.filter((s) => s.id !== scanId));
   };
 
   const handleDeleteEntry = (mealType, entryId) => {
@@ -686,6 +766,9 @@ export default function App() {
             profile={state.profile}
             garminConfig={garminConfig}
             garminSyncing={garminSyncing}
+            pendingScans={pendingScans}
+            onRetryPendingScan={handleRetryPendingScan}
+            onDismissPendingScan={handleDismissPendingScan}
             onOpenAddFood={(mealId) => setAddFoodMealType(mealId)}
             onOpenScanner={openScanner}
             onOpenGarmin={() => setGarminModalOpen(true)}
@@ -706,6 +789,7 @@ export default function App() {
             serverGeminiConfigured={serverGeminiConfigured}
             onSaveApiKey={handleSaveApiKey}
             onAddEntry={handleAddEntry}
+            onInstantScan={handleInstantScan}
             onCancel={() => setActiveTab('diary')}
           />
         )}

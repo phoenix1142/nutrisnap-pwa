@@ -23,6 +23,7 @@ export default function ScannerView({
   serverGeminiConfigured,
   onSaveApiKey,
   onAddEntry,
+  onInstantScan,
   onCancel,
 }) {
   const [mealType, setMealType] = useState(defaultMealType || 'lunch');
@@ -252,6 +253,15 @@ export default function ScannerView({
     try {
       const frame = captureVideoFrame(videoRef.current);
       stopCamera();
+      const ready = Boolean(geminiApiKey || serverGeminiConfigured);
+      if (ready && onInstantScan) {
+        onInstantScan(mealTypeRef.current, {
+          base64: frame.base64,
+          mimeType: frame.mimeType,
+          thumbUrl: frame.thumbUrl,
+        });
+        return;
+      }
       setCapturedUrl(frame.dataUrl);
       setPendingFrame({
         base64: frame.base64,
@@ -275,19 +285,24 @@ export default function ScannerView({
       setNotFoodNotice(null);
       try {
         const compressed = await compressImageFile(file);
-        setCapturedUrl(compressed.dataUrl);
         const frame = {
           base64: compressed.base64,
           mimeType: compressed.mimeType,
           thumbUrl: compressed.thumbUrl,
         };
+        const ready = Boolean(geminiApiKey || serverGeminiConfigured);
+        if (ready && onInstantScan) {
+          onInstantScan(mealTypeRef.current, frame);
+          return;
+        }
+        setCapturedUrl(compressed.dataUrl);
         setPendingFrame(frame);
         await runAnalysisAndAutoAdd(frame);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Помилка обробки фото.');
       }
     },
-    [runAnalysisAndAutoAdd, stopCamera]
+    [geminiApiKey, onInstantScan, runAnalysisAndAutoAdd, serverGeminiConfigured, stopCamera]
   );
 
   // Desktop Ctrl+V paste support
@@ -331,7 +346,11 @@ export default function ScannerView({
     onSaveApiKey(clean);
     setNeedsKeyPrompt(false);
     if (pendingFrame) {
-      await runAnalysisAndAutoAdd(pendingFrame, clean);
+      if (onInstantScan) {
+        onInstantScan(mealTypeRef.current, pendingFrame, clean);
+      } else {
+        await runAnalysisAndAutoAdd(pendingFrame, clean);
+      }
     }
   };
 

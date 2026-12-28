@@ -40,10 +40,10 @@ const FOOD_PROMPT = `Ти професійний нутриціолог та е�
 - Усі числа мають бути невід'ємними цілими або з одним знаком після коми.`;
 
 const GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.6-flash', thinkingLevel: 'LOW' },
-  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'LOW' },
+  { id: 'gemini-3.5-flash-lite', thinkingLevel: 'MINIMAL' },
   { id: 'gemini-3.1-flash-lite', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.6-flash', thinkingLevel: 'MINIMAL' },
+  { id: 'gemini-3.8-flash', thinkingLevel: 'LOW' },
 ];
 
 async function analyzeWithGemini(apiKey, base64Data, mimeType) {
